@@ -1,0 +1,5 @@
+error: `nested` on a field of the type's own type is not supported yet
+ --> tests/ui/recursive_nested.rs:5:16
+  |
+5 |     #[validate(nested)]
+  |                ^^^^^^

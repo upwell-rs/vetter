@@ -1,0 +1,57 @@
+error[E0080]: evaluation panicked: `min` must not be NaN
+ --> tests/ui/range_nan_bound.rs:5:16
+  |
+5 |     #[validate(range(min = f64::NAN))]
+  |                ^^^^^ evaluation of `Reading::__VETTER_RULE_0` failed inside this call
+  |
+note: inside `vetter::rule::Range::<f64>::new`
+ --> src/rule/range.rs
+  |
+  | / impl_range! {
+  | |     i8 => Int as i128,
+  | |     i16 => Int as i128,
+  | |     i32 => Int as i128,
+... |
+  | |     f64 => Float as f64,
+  | | }
+  | |_^ the failure occurred here
+  = note: this error originates in the macro `$crate::panic::panic_2021` which comes from the expansion of the macro `impl_range` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+note: erroneous constant encountered
+ --> tests/ui/range_nan_bound.rs:5:16
+  |
+5 |     #[validate(range(min = f64::NAN))]
+  |                ^^^^^
+
+error[E0080]: evaluation panicked: `max` must not be NaN
+ --> tests/ui/range_nan_bound.rs:7:16
+  |
+7 |     #[validate(range(max = f32::NAN))]
+  |                ^^^^^ evaluation of `Reading::__VETTER_RULE_1` failed inside this call
+  |
+note: inside `vetter::rule::Range::<f32>::new`
+ --> src/rule/range.rs
+  |
+  | / impl_range! {
+  | |     i8 => Int as i128,
+  | |     i16 => Int as i128,
+  | |     i32 => Int as i128,
+... |
+  | |     f64 => Float as f64,
+  | | }
+  | |_^ the failure occurred here
+  = note: this error originates in the macro `$crate::panic::panic_2021` which comes from the expansion of the macro `impl_range` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+note: erroneous constant encountered
+ --> tests/ui/range_nan_bound.rs:7:16
+  |
+7 |     #[validate(range(max = f32::NAN))]
+  |                ^^^^^
+
+note: erroneous constant encountered
+ --> tests/ui/range_nan_bound.rs:3:10
+  |
+3 | #[derive(Validate)]
+  |          ^^^^^^^^
+  |
+  = note: this note originates in the derive macro `Validate` (in Nightly builds, run with -Z macro-backtrace for more info)

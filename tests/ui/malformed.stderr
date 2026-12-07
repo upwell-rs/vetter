@@ -1,0 +1,17 @@
+error: expected attribute arguments in parentheses: #[validate(...)]
+ --> tests/ui/malformed.rs:5:7
+  |
+5 |     #[validate]
+  |       ^^^^^^^^
+
+error: expected string literal
+ --> tests/ui/malformed.rs:7:26
+  |
+7 |     #[validate(pattern = 5)]
+  |                          ^
+
+error: expected `=`
+ --> tests/ui/malformed.rs:9:20
+  |
+9 |     #[validate(with)]
+  |                    ^

@@ -1,0 +1,17 @@
+error: unknown `validate` key `lenght`; expected one of `crate`, `schema`, `no_async`, `range`, `length`, `one_of`, `non_empty`, `pattern`, `with`, `code`, `using`, `async_using`, `nested`
+ --> tests/ui/unknown_keys.rs:5:16
+  |
+5 |     #[validate(lenght(min = 1))]
+  |                ^^^^^^
+
+error: unknown `range` key `minimum`; expected `min` or `max`
+ --> tests/ui/unknown_keys.rs:7:22
+  |
+7 |     #[validate(range(minimum = 1))]
+  |                      ^^^^^^^
+
+error: expected `,`
+ --> tests/ui/unknown_keys.rs:9:32
+  |
+9 |     #[validate(length(min = 1) non_empty)]
+  |                                ^^^^^^^^^

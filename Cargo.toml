@@ -20,6 +20,7 @@ quote = "1.0.47"
 regex = "1.12"
 regex-syntax = "0.8.12"
 syn = { version = "3.0.10", features = ["full"] }
+trybuild = "1"
 
 [workspace.lints.rust]
 unsafe_code = "warn"
@@ -58,3 +59,8 @@ async = []
 vetter-macros = { workspace = true, optional = true }
 regex = { workspace = true, optional = true }
 
+[dev-dependencies]
+# Path-only: cargo keeps a dev-dependency's version on publish, then needs that exact version on
+# crates.io first, while release-plz orders the crates by their normal dependencies alone.
+vetter-macros = { path = "crates/vetter-macros" }
+trybuild.workspace = true

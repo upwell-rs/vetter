@@ -1,0 +1,11 @@
+error: `Validate` supports structs only; enums are not supported yet
+ --> tests/ui/not_a_struct.rs:4:1
+  |
+4 | enum Choice {
+  | ^^^^
+
+error: `Validate` supports structs only; unions are not supported yet
+ --> tests/ui/not_a_struct.rs:9:1
+  |
+9 | union Bits {
+  | ^^^^^

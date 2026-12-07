@@ -1,0 +1,5 @@
+error: `one_of` takes string, char or integer literals; floats and bools are not supported
+ --> tests/ui/one_of_float.rs:5:23
+  |
+5 |     #[validate(one_of(0.5, 1.5))]
+  |                       ^^^

@@ -1,0 +1,45 @@
+error[E0599]: the method `validate_async_in` exists for struct `SyncOnly`, but its trait bounds were not satisfied
+  --> tests/ui-async/no_async_impl.rs:19:34
+   |
+ 7 | struct SyncOnly {
+   | --------------- method `validate_async_in` not found for this struct because it doesn't satisfy `SyncOnly: AsyncChecks<_>` or `SyncOnly: ValidateAsync<_>`
+...
+19 |     let _ = SyncOnly { port: 1 }.validate_async_in(&());
+   |                                  ^^^^^^^^^^^^^^^^^
+   |
+   = note: the following trait bounds were not satisfied:
+           `SyncOnly: AsyncChecks<_>`
+           which is required by `SyncOnly: ValidateAsync<_>`
+note: the trait `AsyncChecks` must be implemented
+  --> src/asynchronous/traits.rs
+   |
+   | pub trait AsyncChecks<C: ?Sized = ()>: Validate<C> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following trait defines an item `validate_async_in`, perhaps you need to implement it:
+           candidate #1: `ValidateAsync`
+
+error[E0599]: the method `validate_async_in` exists for struct `Local`, but its trait bounds were not satisfied
+  --> tests/ui-async/no_async_impl.rs:20:40
+   |
+13 | struct Local {
+   | ------------ method `validate_async_in` not found for this struct because it doesn't satisfy `Local: AsyncChecks<_>`, `Local: Sync` or `Local: ValidateAsync<_>`
+...
+20 |     let _ = Local { name: "a".into() }.validate_async_in(&());
+   |                                        ^^^^^^^^^^^^^^^^^
+   |
+   = note: the following trait bounds were not satisfied:
+           `Local: AsyncChecks<_>`
+           which is required by `Local: ValidateAsync<_>`
+           `Local: Sync`
+           which is required by `Local: ValidateAsync<_>`
+note: the traits `AsyncChecks` and `Sync` must be implemented
+  --> src/asynchronous/traits.rs
+   |
+   | pub trait AsyncChecks<C: ?Sized = ()>: Validate<C> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+  --> $RUST/core/src/marker.rs
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following trait defines an item `validate_async_in`, perhaps you need to implement it:
+           candidate #1: `ValidateAsync`

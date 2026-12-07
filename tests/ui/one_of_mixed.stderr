@@ -1,0 +1,5 @@
+error: `one_of` literals must all be strings, all chars or all integers
+ --> tests/ui/one_of_mixed.rs:5:28
+  |
+5 |     #[validate(one_of("a", 1))]
+  |                            ^

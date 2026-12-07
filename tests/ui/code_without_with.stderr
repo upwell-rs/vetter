@@ -1,0 +1,11 @@
+error: `code` needs a `with` in the same attribute
+ --> tests/ui/code_without_with.rs:5:33
+  |
+5 |     #[validate(length(min = 1), code = Code::A)]
+  |                                 ^^^^
+
+error: `code` is ambiguous with several `with` in one attribute: split them
+ --> tests/ui/code_without_with.rs:7:36
+  |
+7 |     #[validate(with = a, with = b, code = Code::A)]
+  |                                    ^^^^

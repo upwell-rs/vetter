@@ -1,0 +1,8 @@
+error: invalid `pattern`: regex parse error:
+           a)(b
+            ^
+       error: unopened group
+ --> tests/ui-regex/invalid_pattern.rs:5:26
+  |
+5 |     #[validate(pattern = "a)(b")]
+  |                          ^^^^^^

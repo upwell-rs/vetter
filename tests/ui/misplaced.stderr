@@ -1,0 +1,23 @@
+error: `code` belongs next to `with` on a field, not on the type
+ --> tests/ui/misplaced.rs:4:12
+  |
+4 | #[validate(code = Code::A, length(min = 1))]
+  |            ^^^^
+
+error: `length` is a field rule: put it on a field, not on the type
+ --> tests/ui/misplaced.rs:4:28
+  |
+4 | #[validate(code = Code::A, length(min = 1))]
+  |                            ^^^^^^
+
+error: `crate`, `schema` and `no_async` are options of the type: put them on the struct
+ --> tests/ui/misplaced.rs:6:16
+  |
+6 |     #[validate(schema = whole, crate = ::vetter)]
+  |                ^^^^^^
+
+error: `crate`, `schema` and `no_async` are options of the type: put them on the struct
+ --> tests/ui/misplaced.rs:6:32
+  |
+6 |     #[validate(schema = whole, crate = ::vetter)]
+  |                                ^^^^^

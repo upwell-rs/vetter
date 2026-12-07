@@ -1,0 +1,23 @@
+error: duplicate `crate` option
+ --> tests/ui/duplicates.rs:4:30
+  |
+4 | #[validate(crate = ::vetter, crate = ::vetter)]
+  |                              ^^^^^
+
+error: duplicate `length` rule on this field
+ --> tests/ui/duplicates.rs:7:16
+  |
+7 |     #[validate(length(max = 9))]
+  |                ^^^^^^
+
+error: duplicate `min` in `range`
+ --> tests/ui/duplicates.rs:9:31
+  |
+9 |     #[validate(range(min = 1, min = 2))]
+  |                               ^^^
+
+error: duplicate `code` for this `with`
+  --> tests/ui/duplicates.rs:11:46
+   |
+11 |     #[validate(with = check, code = Code::A, code = Code::B)]
+   |                                              ^^^^

@@ -1,0 +1,11 @@
+error: duplicate `crate` option
+ --> tests/ui/code_options.rs:2:30
+  |
+2 | #[validate(crate = ::vetter, crate = ::vetter, non_empty)]
+  |                              ^^^^^
+
+error: `Code` takes `crate = path` only
+ --> tests/ui/code_options.rs:2:48
+  |
+2 | #[validate(crate = ::vetter, crate = ::vetter, non_empty)]
+  |                                                ^^^^^^^^^

@@ -1,0 +1,61 @@
+error[E0277]: the trait bound `u32: Len` is not satisfied
+ --> tests/ui/rule_on_wrong_type.rs:5:16
+  |
+5 |     #[validate(length(max = 8))]
+  |                ^^^^^^ the trait `Len` is not implemented for `u32`
+  |
+  = help: the following other types implement trait `Len`:
+            &T
+            &mut T
+            Arc<T>
+            BTreeMap<K, V>
+            BTreeSet<T>
+            Box<T>
+            Cow<'_, T>
+            HashMap<K, V, S>
+          and $N others
+  = note: required for `vetter::rule::Length` to implement `Rule<u32>`
+note: required by a bound in `vetter::__private::check`
+ --> src/__private/checks.rs
+  |
+  | pub fn check<R: Rule<T>, T: ?Sized>(rule: &R, value: &T) -> bool {
+  |                 ^^^^^^^ required by this bound in `check`
+
+error[E0277]: the trait bound `u8: Len` is not satisfied
+ --> tests/ui/rule_on_wrong_type.rs:7:16
+  |
+7 |     #[validate(non_empty)]
+  |                ^^^^^^^^^ the trait `Len` is not implemented for `u8`
+  |
+  = help: the following other types implement trait `Len`:
+            &T
+            &mut T
+            Arc<T>
+            BTreeMap<K, V>
+            BTreeSet<T>
+            Box<T>
+            Cow<'_, T>
+            HashMap<K, V, S>
+          and $N others
+  = note: required for `NonEmpty` to implement `Rule<u8>`
+note: required by a bound in `vetter::__private::check`
+ --> src/__private/checks.rs
+  |
+  | pub fn check<R: Rule<T>, T: ?Sized>(rule: &R, value: &T) -> bool {
+  |                 ^^^^^^^ required by this bound in `check`
+
+error[E0277]: the trait bound `u16: Compare<&str>` is not satisfied
+ --> tests/ui/rule_on_wrong_type.rs:9:16
+  |
+9 |     #[validate(one_of("a", "b"))]
+  |                ^^^^^^ the trait `Compare<&str>` is not implemented for `u16`
+  |
+  = help: the trait `Compare<&str>` is not implemented for `u16`
+          but trait `Compare<u16>` is implemented for it
+  = help: for that trait implementation, expected `u16`, found `&str`
+  = note: required for `vetter::rule::OneOf<&str>` to implement `Rule<u16>`
+note: required by a bound in `vetter::__private::check`
+ --> src/__private/checks.rs
+  |
+  | pub fn check<R: Rule<T>, T: ?Sized>(rule: &R, value: &T) -> bool {
+  |                 ^^^^^^^ required by this bound in `check`

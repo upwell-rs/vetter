@@ -1,0 +1,7 @@
+error: `pattern` needs the `regex` feature of `vetter`
+ --> tests/ui/pattern_without_regex.rs:5:16
+  |
+5 |     #[validate(pattern = "^[a-z]+$")]
+  |                ^^^^^^^
+  |
+  = note: this error originates in the macro `::vetter::__private::pattern` (in Nightly builds, run with -Z macro-backtrace for more info)
