@@ -13,6 +13,7 @@ keywords = ["validation", "validate", "derive", "constraints"]
 categories = ["rust-patterns"]
 
 [workspace.dependencies]
+vetter-macros-core = { version = "=0.0.0", path = "crates/vetter-macros-core" }
 proc-macro2 = "1.0.107"
 quote = "1.0.47"
 regex = "1.12"
