@@ -7,6 +7,7 @@
 mod error;
 mod resolve;
 pub mod rule;
+mod validate;
 mod validator;
 
 pub use error::{
@@ -15,4 +16,5 @@ pub use error::{
 };
 pub use resolve::{Cause, Resolve, ResolveError};
 pub use rule::Rule;
+pub use validate::{RuleTable, Validate, ValidateExt};
 pub use validator::{Outcome, Validator};
