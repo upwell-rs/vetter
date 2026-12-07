@@ -1,0 +1,5 @@
+error: a validator on a field whose type uses the type's generic parameters is not supported yet
+ --> tests/ui/generic_validator.rs:7:16
+  |
+7 |     #[validate(using = Known)]
+  |                ^^^^^

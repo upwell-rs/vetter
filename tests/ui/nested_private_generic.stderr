@@ -1,0 +1,8 @@
+error[E0446]: private type `Private<T>` in public interface
+  --> tests/ui/nested_private_generic.rs:12:20
+   |
+ 5 |     struct Private<T> {
+   |     ----------------- `Private<T>` declared as private
+...
+12 |         #[validate(nested)]
+   |                    ^^^^^^ can't leak private type

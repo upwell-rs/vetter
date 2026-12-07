@@ -1,0 +1,5 @@
+error: `async_using` cannot run on a type with `no_async`: remove one of them
+ --> tests/ui/no_async_with_async_using.rs:8:16
+  |
+8 |     #[validate(async_using = SkuKnown)]
+  |                ^^^^^^^^^^^

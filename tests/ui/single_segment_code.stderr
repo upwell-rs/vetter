@@ -1,0 +1,5 @@
+error: name the code as `Type::Variant`, so the derive can name its type
+ --> tests/ui/single_segment_code.rs:5:37
+  |
+5 |     #[validate(with = check, code = Reserved)]
+  |                                     ^^^^^^^^

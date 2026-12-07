@@ -1,0 +1,7 @@
+error: `async_using` needs the `async` feature: enable the `async` feature of `vetter`
+ --> tests/ui/async_using_without_feature.rs:7:16
+  |
+7 |     #[validate(async_using = SkuKnown)]
+  |                ^^^^^^^^^^^
+  |
+  = note: this error originates in the macro `::vetter::__private::async_using` (in Nightly builds, run with -Z macro-backtrace for more info)

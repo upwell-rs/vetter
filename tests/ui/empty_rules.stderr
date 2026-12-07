@@ -1,0 +1,29 @@
+error: `range()` needs `min` or `max`
+ --> tests/ui/empty_rules.rs:7:16
+  |
+7 |     #[validate(range())]
+  |                ^^^^^
+
+error: `length()` needs `min`, `max` or `equal`
+ --> tests/ui/empty_rules.rs:9:16
+  |
+9 |     #[validate(length())]
+  |                ^^^^^^
+
+error: `one_of()` needs at least one literal
+  --> tests/ui/empty_rules.rs:11:16
+   |
+11 |     #[validate(one_of())]
+   |                ^^^^^^
+
+error: `one_of` takes literals
+  --> tests/ui/empty_rules.rs:13:23
+   |
+13 |     #[validate(one_of(CITIES))]
+   |                       ^^^^^^
+
+error: `equal` cannot be combined with `min` or `max`
+  --> tests/ui/empty_rules.rs:15:23
+   |
+15 |     #[validate(length(equal = 3, min = 1))]
+   |                       ^^^^^

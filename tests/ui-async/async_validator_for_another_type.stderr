@@ -1,0 +1,10 @@
+error[E0277]: the trait bound `PortFree: AsyncValidator<String>` is not satisfied
+  --> tests/ui-async/async_validator_for_another_type.rs:37:16
+   |
+37 |     #[validate(async_using = PortFree)]
+   |                ^^^^^^^^^^^ unsatisfied trait bound
+   |
+   = help: the trait `AsyncValidator<String>` is not implemented for `PortFree`
+           but trait `AsyncValidator<u16>` is implemented for it
+   = help: for that trait implementation, expected `u16`, found `String`
+   = help: see issue #48214

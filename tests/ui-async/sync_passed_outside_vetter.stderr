@@ -1,0 +1,11 @@
+error[E0423]: cannot initialize a tuple struct which contains private fields
+ --> tests/ui-async/sync_passed_outside_vetter.rs:4:19
+  |
+4 |     let _passed = SyncPassed(());
+  |                   ^^^^^^^^^^
+  |
+note: constructor is not visible here due to private fields
+ --> src/asynchronous/traits.rs
+  |
+  | pub struct SyncPassed(());
+  |                       ^^ private field

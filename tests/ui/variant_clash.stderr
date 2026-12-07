@@ -1,0 +1,5 @@
+error: two rules would generate the variant `Reason` with different contents; rename a function, field or validator
+  --> tests/ui/variant_clash.rs:15:16
+   |
+15 |     #[validate(nested)]
+   |                ^^^^^^

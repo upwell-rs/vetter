@@ -1,0 +1,41 @@
+error[E0599]: the method `validate` exists for struct `Order`, but its trait bounds were not satisfied
+  --> tests/ui/using_unit_context.rs:36:19
+   |
+28 | struct Order {
+   | ------------ method `validate` not found for this struct because it doesn't satisfy `Order: ValidateExt` or `Order: Validate`
+...
+36 |     let _ = order.validate();
+   |                   ^^^^^^^^
+   |
+   = note: the following trait bounds were not satisfied:
+           `Order: Validate`
+           which is required by `Order: ValidateExt`
+note: the trait `Validate` must be implemented
+  --> src/validate.rs
+   |
+   | pub trait Validate<C: ?Sized = ()>: RuleTable {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following traits define an item `validate`, perhaps you need to implement one of them:
+           candidate #1: `ValidateExt`
+           candidate #2: `Validator`
+
+error[E0277]: the trait bound `(): Resolve<SkuKnown>` is not satisfied
+  --> tests/ui/using_unit_context.rs:37:35
+   |
+37 |     let _ = Validate::validate_in(&order, &());
+   |             --------------------- ^^^^^^ the trait `Resolve<SkuKnown>` is not implemented for `()`
+   |             |
+   |             required by a bound introduced by this call
+   |
+   = help: the trait `Validate<__Cx>` is implemented for `Order`
+note: required for `Order` to implement `Validate`
+  --> tests/ui/using_unit_context.rs:27:10
+   |
+27 | #[derive(Validate)]
+   |          ^^^^^^^^
+28 | struct Order {
+   |        ^^^^^
+29 |     #[validate(using = SkuKnown)]
+   |                ----- unsatisfied trait bound introduced in this `derive` macro
+   = note: this error originates in the derive macro `Validate` (in Nightly builds, run with -Z macro-backtrace for more info)

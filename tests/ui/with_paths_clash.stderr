@@ -1,0 +1,5 @@
+error: two rules would generate the variant `Check` with different contents; rename a function, field or validator
+  --> tests/ui/with_paths_clash.rs:19:16
+   |
+19 |     #[validate(with = b::check)]
+   |                ^^^^

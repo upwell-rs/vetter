@@ -1,0 +1,23 @@
+error: `Code` supports fieldless enums only
+ --> tests/ui/code_shapes.rs:2:1
+  |
+2 | struct Plain;
+  | ^^^^^^
+
+error: `Code` variants cannot hold fields
+ --> tests/ui/code_shapes.rs:7:10
+  |
+7 |     Tuple(u8),
+  |          ^^^^
+
+error: `Code` variants cannot hold fields
+ --> tests/ui/code_shapes.rs:8:11
+  |
+8 |     Named { reason: String },
+  |           ^^^^^^^^^^^^^^^^^^
+
+error: `Code` supports fieldless enums only
+  --> tests/ui/code_shapes.rs:12:1
+   |
+12 | union Raw {
+   | ^^^^^

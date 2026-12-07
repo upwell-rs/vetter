@@ -1,0 +1,30 @@
+error[E0277]: `range` and integer `one_of` need a primitive number field, not `String`
+ --> tests/ui/range_on_string.rs:5:16
+  |
+5 |     #[validate(range(min = 1))]
+  |                ^^^^^ not a primitive number
+  |
+  = help: the trait `Bounded` is not implemented for `String`
+  = note: the field may be a number behind `&`, `Box`, `Rc` or `Arc`, or an `Option` of one
+  = help: the following other types implement trait `Bounded`:
+            &T
+            &mut T
+            Arc<T>
+            Box<T>
+            Rc<T>
+            f32
+            f64
+            i128
+          and $N others
+
+error[E0034]: multiple applicable items in scope
+ --> tests/ui/range_on_string.rs:5:16
+  |
+5 |     #[validate(range(min = 1))]
+  |                ^^^^^ multiple `new` found
+  |
+  = note: candidate #1 is defined in an impl for the type `vetter::rule::Range<f32>`
+  = note: candidate #2 is defined in an impl for the type `vetter::rule::Range<f64>`
+  = note: candidate #3 is defined in an impl for the type `vetter::rule::Range<i128>`
+  = note: candidate #4 is defined in an impl for the type `vetter::rule::Range<i16>`
+  = note: and 10 others

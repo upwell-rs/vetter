@@ -1,0 +1,5 @@
+error: name the validator by a type path, such as `SkuKnown`
+ --> tests/ui/validator_not_a_path.rs:5:16
+  |
+5 |     #[validate(using = [u8; 2])]
+  |                ^^^^^
