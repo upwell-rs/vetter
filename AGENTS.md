@@ -46,9 +46,10 @@ changelog and one tag (`v<version>`).
 - **Generated changelog.** The release PR writes `CHANGELOG.md` from the conventional commits
   since the last release; never edit it by hand. The squash-merged PR title is the entry, so
   write it for a reader of the changelog, with `!` for a breaking change.
-- **Versions.** The workspace stays at `0.0.0` until the first release, which runs *Release* on
-  the release branch with `version: 0.1.0` and `pre: pre`. Never edit the version by hand: the
-  release PR sets it, and merging it publishes.
+- **Versions.** The workspace stays at `0.0.0` until the first release, which runs *Release*
+  with `version: 0.1.0`: on `master` for a stable `0.1.0`, or on a release branch with `pre: pre`
+  for `0.1.0-pre.1`. Never edit the version by hand: the release PR sets it, and merging it
+  publishes.
 - **Pre-releases** (`X.Y.Z-pre.N`, `X.Y.Z-rc.N`) publish from the release branch. The stable
   `X.Y.Z` is set on the release branch with an empty `pre`, then the release branch is
   squash-merged into `master`, which publishes it.
