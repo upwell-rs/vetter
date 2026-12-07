@@ -50,9 +50,12 @@ changelog and one tag (`v<version>`).
   with `version: 0.1.0`: on `master` for a stable `0.1.0`, or on a release branch with `pre: pre`
   for `0.1.0-pre.1`. Never edit the version by hand: the release PR sets it, and merging it
   publishes.
-- **Pre-releases** (`X.Y.Z-pre.N`, `X.Y.Z-rc.N`) publish from the release branch. The stable
-  `X.Y.Z` is set on the release branch with an empty `pre`, then the release branch is
-  squash-merged into `master`, which publishes it.
+- **Pre-releases** (`X.Y.Z-pre.N`, `X.Y.Z-rc.N`) publish from the release branch. For the
+  stable `X.Y.Z`, squash-merge the release branch into `master` at its last pre-release:
+  release-flow's `publish` then writes the changelog since that pre-release, sets the stable
+  version, folds the pre-releases' sections in, commits `chore: release vX.Y.Z` to `master` and
+  publishes it. Running *Release* on the release branch with an empty `pre` first, to set the
+  stable version there, works too.
 
 ## Before every commit / PR
 

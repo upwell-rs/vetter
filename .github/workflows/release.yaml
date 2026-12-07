@@ -3,8 +3,11 @@
 #   for the stable X.Y.Z; on a release branch (release/<topic>) `pre: pre` gives X.Y.Z-pre.N.
 #   GitHub replaces an empty input with its default, so an empty `pre` is only expressible when
 #   empty is the default.
-# - Merging the release PR changes the version, and that push publishes: a pre-release from the
-#   release branch, a stable version only once the release branch is squash-merged into master.
+# - Merging the release PR changes the version, and that push publishes a pre-release from the
+#   release branch. Squash-merging the release branch into master at its last pre-release releases
+#   the stable version: `publish` writes the changelog of the commits since that pre-release, sets
+#   the stable version, folds the pre-releases' sections in, commits `chore: release vX.Y.Z` to
+#   master with the GITHUB_TOKEN and publishes it. That release commit starts no other run (nor CI).
 #
 # Toolchain: stable, not the MSRV. cargo-semver-checks reads the rustdoc JSON of the toolchain it
 # runs on and supports only a window of recent formats; CI still builds and tests the MSRV.
