@@ -5,6 +5,7 @@
 //! [`Constraint`] to display. They never contain the offending value.
 
 mod error;
+mod forward;
 mod measure;
 mod resolve;
 pub mod rule;
