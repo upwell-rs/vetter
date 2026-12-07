@@ -1,5 +1,5 @@
 [workspace]
-members = ["."]
+members = [".", "crates/*"]
 resolver = "3"
 
 [workspace.package]
@@ -13,7 +13,11 @@ keywords = ["validation", "validate", "derive", "constraints"]
 categories = ["rust-patterns"]
 
 [workspace.dependencies]
+proc-macro2 = "1.0.107"
+quote = "1.0.47"
 regex = "1.12"
+regex-syntax = "0.8.12"
+syn = { version = "3.0.10", features = ["full"] }
 
 [workspace.lints.rust]
 unsafe_code = "warn"

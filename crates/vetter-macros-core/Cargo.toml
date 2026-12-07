@@ -1,0 +1,25 @@
+[package]
+name = "vetter-macros-core"
+description = "Expansion logic behind vetter's derives, reusable by other proc-macro crates."
+version.workspace = true
+rust-version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories = ["development-tools::procedural-macro-helpers"]
+readme = "README.md"
+
+[lints]
+workspace = true
+
+[features]
+# Reject a `pattern` that is not a valid regular expression at compile time, via `regex-syntax`.
+regex = ["dep:regex-syntax"]
+
+[dependencies]
+proc-macro2.workspace = true
+quote.workspace = true
+regex-syntax = { workspace = true, optional = true }
+syn.workspace = true
