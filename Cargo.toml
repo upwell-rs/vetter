@@ -45,6 +45,10 @@ readme = "README.md"
 [lints]
 workspace = true
 
+[[example]]
+name = "order"
+required-features = ["derive"]
+
 [features]
 default = ["derive"]
 # `#[derive(Validate)]` and `#[derive(Code)]`, via `vetter-macros`.
