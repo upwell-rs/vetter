@@ -6,9 +6,8 @@ use syn::LitStr;
 ///
 /// When `source` ends in a verbose-mode (`x` flag) comment, a newline goes before the `)`, or the
 /// comment would swallow it; in that mode the newline is whitespace, which the regex ignores.
-/// This is the one place the compile-time check anchors a pattern.
-#[cfg(feature = "regex")]
-fn anchored(source: &str) -> String {
+/// This is the one place both the compile-time check and the emitted literal anchor a pattern.
+pub(crate) fn anchored(source: &str) -> String {
     match ends_in_comment(source) {
         true => format!("^(?:{source}\n)$"),
         false => format!("^(?:{source})$"),
@@ -29,6 +28,12 @@ fn ends_in_comment(source: &str) -> bool {
         })
 }
 
+/// Without the `regex` feature a `pattern` is a compile error anyway, so plain anchoring does.
+#[cfg(not(feature = "regex"))]
+fn ends_in_comment(_source: &str) -> bool {
+    false
+}
+
 /// Rejects a `pattern` that is not a valid regular expression, alone or anchored, at its literal.
 #[cfg(feature = "regex")]
 pub(super) fn check_pattern(source: &LitStr) -> syn::Result<()> {
@@ -47,5 +52,5 @@ pub(super) fn check_pattern(_source: &LitStr) -> syn::Result<()> {
     Ok(())
 }
 
-#[cfg(all(test, feature = "regex"))]
+#[cfg(test)]
 mod tests;
