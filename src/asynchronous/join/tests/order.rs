@@ -50,3 +50,43 @@ fn all_orders_failures_by_slot_not_by_finish() {
     );
     assert_eq!(polls, 7);
 }
+
+#[test]
+fn first2_overlaps_and_returns_the_earlier_failure() {
+    let dropped = Arc::new(AtomicUsize::new(0));
+    let mut failing = checks(&[(4, true), (1, true)], &dropped).into_iter();
+    let mut passing = checks(&[(4, false), (6, false)], &dropped).into_iter();
+
+    let (failed, failed_polls) = count_polls(first2(
+        failing.next().expect("slow"),
+        failing.next().expect("fast"),
+    ));
+    let (passed, passed_polls) = count_polls(first2(
+        passing.next().expect("left"),
+        passing.next().expect("right"),
+    ));
+
+    assert_eq!(
+        index_of(&failed.expect_err("both fail")),
+        [Segment::Index(1)]
+    );
+    assert_eq!(failed_polls, 2);
+    assert!(passed.is_ok());
+    assert_eq!(passed_polls, 7);
+}
+
+#[test]
+fn all2_overlaps_and_keeps_argument_order() {
+    let dropped = Arc::new(AtomicUsize::new(0));
+    let mut specs = checks(&[(5, true), (1, true)], &dropped).into_iter();
+    let left = collecting(specs.next().expect("left"));
+    let right = collecting(specs.next().expect("right"));
+
+    let (result, polls) = count_polls(all2(left, right));
+
+    let errors = result.expect_err("both fail");
+    let order: Vec<_> = errors.iter().map(index_of).collect();
+
+    assert_eq!(order, [vec![Segment::Index(0)], vec![Segment::Index(1)]]);
+    assert_eq!(polls, 6);
+}

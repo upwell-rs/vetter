@@ -15,6 +15,9 @@ mod validator;
 #[cfg(feature = "async")]
 mod asynchronous;
 
+#[doc(hidden)]
+pub mod __private;
+
 pub use error::{
     Builtin, Code, Constraint, ErrorKind, ErrorSet, Literals, NoCode, Number, Path, PathKey,
     RuleEntry, Segment, ValidationError, ValidationErrors,
@@ -30,3 +33,11 @@ pub use asynchronous::{
     AsyncChecks, AsyncValidator, DEFAULT_ASYNC_LIMIT, Limit, Permits, SyncPassed, Unbounded,
     ValidateAsync,
 };
+
+#[cfg(feature = "derive")]
+pub use vetter_macros::{Code, Validate};
+
+/// Compiles and runs the README's example as a doctest.
+#[cfg(all(doctest, feature = "derive"))]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
