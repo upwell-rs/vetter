@@ -41,6 +41,8 @@ workspace = true
 [features]
 # The `pattern` rule (`rule::Pattern`), via `regex`.
 regex = ["dep:regex"]
+# `AsyncValidator` and `ValidateAsync`. Pulls in no runtime.
+async = []
 
 [dependencies]
 regex = { workspace = true, optional = true }

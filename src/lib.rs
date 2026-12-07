@@ -12,6 +12,9 @@ pub mod rule;
 mod validate;
 mod validator;
 
+#[cfg(feature = "async")]
+mod asynchronous;
+
 pub use error::{
     Builtin, Code, Constraint, ErrorKind, ErrorSet, Literals, NoCode, Number, Path, PathKey,
     RuleEntry, Segment, ValidationError, ValidationErrors,
@@ -21,3 +24,9 @@ pub use resolve::{Cause, Resolve, ResolveError};
 pub use rule::Rule;
 pub use validate::{RuleTable, Validate, ValidateExt};
 pub use validator::{Outcome, Validator};
+
+#[cfg(feature = "async")]
+pub use asynchronous::{
+    AsyncChecks, AsyncValidator, DEFAULT_ASYNC_LIMIT, Limit, Permits, SyncPassed, Unbounded,
+    ValidateAsync,
+};
