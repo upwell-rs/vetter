@@ -12,8 +12,8 @@ mod validate;
 mod validator;
 
 pub use error::{
-    Builtin, Code, Constraint, ErrorKind, ErrorSet, Literals, NoCode, Number, Path, RuleEntry,
-    Segment, ValidationError, ValidationErrors,
+    Builtin, Code, Constraint, ErrorKind, ErrorSet, Literals, NoCode, Number, Path, PathKey,
+    RuleEntry, Segment, ValidationError, ValidationErrors,
 };
 pub use measure::{Compare, Len};
 pub use resolve::{Cause, Resolve, ResolveError};
