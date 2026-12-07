@@ -1,6 +1,36 @@
+[workspace]
+members = ["."]
+resolver = "3"
+
+[workspace.package]
+version = "0.0.0"
+rust-version = "1.91"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+authors = ["Emil Schütt <emil.schutt@gmail.com>"]
+repository = "https://github.com/upwell-rs/vetter"
+keywords = ["validation", "validate", "derive", "constraints"]
+categories = ["rust-patterns"]
+
+[workspace.lints.rust]
+unsafe_code = "warn"
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
 [package]
 name = "vetter"
-version = "0.1.0"
-edition = "2024"
+description = "Typed, declarative validation with static dispatch and no allocation on success."
+version.workspace = true
+rust-version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+include = ["/src/**", "/Cargo.toml", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+readme = "README.md"
 
-[dependencies]
+[lints]
+workspace = true

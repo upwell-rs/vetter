@@ -1,0 +1,58 @@
+When you need to commit anything use `mise exec -- git <command>` in order to load the correct git profiles via mise.
+
+## What vetter is
+
+A standalone validation crate: typed, declarative rules with static dispatch and no allocation
+on success, and errors in the style of `std::io::Error`. The design is the Claude Doc
+"Validation system: rough design"; plans live in `docs/plans/`.
+
+## Crate boundaries
+
+- **The core crate lives at the repository root.** `crates/vetter-macros-core` holds the
+  expansion logic as `proc_macro2` functions (reusable by aquifer's `derive(Config)`);
+  `crates/vetter-macros` is a thin proc-macro shell over it.
+- **vetter never depends on aquifer or upwell.** Aquifer depends on vetter behind a feature;
+  upwell knows nothing of vetter, and `vetter-upwell` (a later crate) plugs into upwell.
+- **The core stays synchronous and runtime-agnostic.** The `async` feature uses native
+  `async fn` in traits with `Send` futures: no `async-trait`, no runtime, no `futures`.
+- **Features only add API.** Enabling a feature never changes an existing signature or
+  behaviour, and no feature leans on another being enabled.
+- **Generated code never contains `cfg` attributes.** Optional output is gated by vetter's own
+  features through `__private` macros such as `if_async!`, so a feature turned on by another
+  crate cannot break a derive. Generated code names vetter through the `crate` path (`::vetter`
+  unless `#[validate(crate = ...)]`) and keeps user spans.
+- **Never print values.** Messages, `Display` and `Debug` of errors name paths, kinds, rules
+  and constraints only: validated values often hold credentials.
+
+## GitHub delivery workflow
+
+- **PR ownership.** The project owner reviews, approves, and merges pull requests. Agents must
+  never merge a pull request, even when CI and automated review are green.
+- **Branch names.** `<branch-type>/<module>/<issue-or-feature>`, such as `feat/core/rules`.
+- **Size and stacks.** Aim for 500–1000 changed code lines per PR (tests and docs excluded);
+  related PRs go in a GitHub stack (`gh stack`).
+- **Squash merges** with conventional titles: `type(scope)!: summary (#issue)`.
+- The default branch is `master`.
+
+## Before every commit / PR
+
+- **Format.** `just fmt`; `cargo fmt --all -- --check` must pass.
+- **Lint.** `cargo lint` (clippy, workspace, all targets and features, `-D warnings`).
+- **Everything.** `just check` runs every gate CI runs: fmt, lint, tests, the feature matrix
+  (`just features`), doctests, rustdoc, `cargo deny check`, packaging and the MSRV build.
+
+## Tests
+
+- `just test` runs nextest with all features, then with the default features only; doctests
+  run with `just test-doc`. No retries: intermittent failures must stay visible.
+- Unit tests live in a sibling `<module>/tests.rs`, declared with `#[cfg(test)] mod tests;`,
+  never inline. Integration tests live in `tests/`; derive compile-fail cases in `tests/ui/`
+  (trybuild, `.rs` + `.stderr`).
+- A split test module's `mod.rs` holds only shared fixtures and `mod` lines. An integration
+  test root (`tests/<name>.rs`) is exempt: it may keep a few tests beside its fixtures.
+
+## Code organization
+
+- Files around 400 lines are a strong signal to split into a directory module.
+- Non-leaf modules hold only `mod` declarations and re-exports.
+- Boy-scout rule: improve nearby structure rather than growing a difficult file.
