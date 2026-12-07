@@ -23,7 +23,7 @@ test:
 features:
     #!/usr/bin/env bash
     set -euo pipefail
-    for feature in "" regex; do
+    for feature in "" regex async; do
         echo "--- features: ${feature:-none}"
         cargo clippy --workspace --no-default-features ${feature:+--features "$feature"} --all-targets --locked -- -D warnings
         cargo nextest run --workspace --no-default-features ${feature:+--features "$feature"} --locked
