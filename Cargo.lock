@@ -89,6 +89,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "vetter-macros"
+version = "0.0.0"
+dependencies = [
+ "syn",
+ "vetter-macros-core",
+]
+
+[[package]]
 name = "vetter-macros-core"
 version = "0.0.0"
 dependencies = [
