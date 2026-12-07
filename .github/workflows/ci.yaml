@@ -75,7 +75,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        feature: ["", regex]
+        feature: ["", regex, async]
     runs-on: ubuntu-latest
     steps:
       - *checkout
