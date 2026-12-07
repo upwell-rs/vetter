@@ -6,7 +6,9 @@
 //! keeps the user's tokens (`syn::Path`, `syn::Expr`, `syn::Type`, `syn::LitStr`) and spans, so
 //! the expansion can point its diagnostics at the attribute that caused them.
 
+mod expand;
 pub mod model;
 mod parse;
 
+pub use expand::expand_code;
 pub use parse::{parse_code, parse_validate};
