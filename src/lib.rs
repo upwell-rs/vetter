@@ -5,7 +5,13 @@
 //! display. They never contain the offending value.
 
 mod error;
+mod resolve;
+pub mod rule;
+mod validator;
 
 pub use error::{
     Builtin, Code, Constraint, ErrorKind, ErrorSet, Literals, NoCode, Number, RuleEntry,
 };
+pub use resolve::{Cause, Resolve, ResolveError};
+pub use rule::Rule;
+pub use validator::{Outcome, Validator};
