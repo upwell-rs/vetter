@@ -1,5 +1,5 @@
 # Run every gate CI runs.
-check: fmt-check lint test test-doc doc deny msrv package
+check: fmt-check lint test features test-doc doc deny msrv package
 
 # Format the workspace.
 fmt:
@@ -17,6 +17,17 @@ lint:
 test:
     cargo nextest run --workspace --all-features --locked
     cargo nextest run --workspace --locked
+
+# Lint and test with no features, then every feature on its own, as the CI feature job does.
+# A feature name applies to every workspace crate that declares it.
+features:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for feature in "" regex; do
+        echo "--- features: ${feature:-none}"
+        cargo clippy --workspace --no-default-features ${feature:+--features "$feature"} --all-targets --locked -- -D warnings
+        cargo nextest run --workspace --no-default-features ${feature:+--features "$feature"} --locked
+    done
 
 # Doctests (nextest does not run them).
 test-doc:

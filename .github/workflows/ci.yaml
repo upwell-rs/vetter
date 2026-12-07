@@ -68,6 +68,31 @@ jobs:
       - run: cargo nextest run --workspace --locked
       - run: cargo test --workspace --all-features --doc --locked
 
+  features:
+    # Each feature must build, lint and test on its own: features only add API, so no feature
+    # may lean on another being enabled. Mirrors `just features`.
+    name: Features (${{ matrix.feature || 'none' }})
+    strategy:
+      fail-fast: false
+      matrix:
+        feature: ["", regex]
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *cache
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Install nextest
+        uses: taiki-e/install-action@nextest
+      - run: cargo clippy --workspace --no-default-features ${FEATURES:+--features "$FEATURES"} --all-targets --locked -- -D warnings
+        env:
+          FEATURES: ${{ matrix.feature }}
+      - run: cargo nextest run --workspace --no-default-features ${FEATURES:+--features "$FEATURES"} --locked
+        env:
+          FEATURES: ${{ matrix.feature }}
+
   docs:
     # A doc link to a feature-gated item breaks the build that lacks the feature, so rustdoc
     # runs without features and with every feature. Mirrors `just doc`.
