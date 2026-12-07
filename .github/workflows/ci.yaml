@@ -75,7 +75,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        feature: ["", regex, async]
+        feature: ["", derive, regex, async]
     runs-on: ubuntu-latest
     steps:
       - *checkout
@@ -131,6 +131,11 @@ jobs:
         with:
           toolchain: ${{ steps.msrv.outputs.version }}
       - run: cargo check --workspace --all-features --all-targets --locked
+      # The compile-fail snapshots are written with this toolchain, so only this job runs them;
+      # elsewhere they are ignored. Mirrors `just ui`.
+      - run: cargo test --locked --test ui -- --ignored
+      - run: cargo test --locked --features async --test ui_async -- --ignored
+      - run: cargo test --locked --features regex --test ui_regex -- --ignored
 
   package:
     # What `cargo publish` would upload must build on its own: included files, path-only
