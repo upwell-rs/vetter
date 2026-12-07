@@ -11,3 +11,6 @@ mod validate;
 
 pub use code::expand_code;
 pub use validate::expand_validate;
+
+#[cfg(test)]
+mod tests;
