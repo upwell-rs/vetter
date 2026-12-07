@@ -1,0 +1,44 @@
+# Releases run through retrokiller543/release-flow (.github/workflows/release.yaml): a release PR
+# by hand on any branch, publishing when a push changes the version. Pre-releases publish from a
+# release branch (release/<topic>), stable versions from master only.
+#
+# vetter, vetter-macros and vetter-macros-core are released in lockstep: they share
+# `[workspace.package] version`, and `[workspace.dependencies]` pins the macro crates to it
+# exactly (`=x.y.z`), because the derive emits paths into vetter's hidden `__private` API. The
+# release PR moves those pins with the version.
+#
+# The changelog is generated: release-plz writes each version's section from the conventional
+# commits (the squash-merged PR titles) of all three crates into vetter's CHANGELOG.md.
+
+[workspace]
+# The next version also follows the public API: cargo-semver-checks against the last published
+# version turns a breaking change into a major bump (a minor one while 0.x). It skips the
+# proc-macro crate, so a breaking change to the derive syntax needs a `!` commit.
+semver_check = true
+pr_labels = ["release"]
+# Never created: only vetter owns a tag (see below), so a rerun of a partial publish still asks
+# crates.io about the macro crates instead of skipping them on a shared tag.
+git_tag_name = "{{ package }}-v{{ version }}"
+git_release_type = "auto"
+changelog_update = false
+
+[[package]]
+name = "vetter"
+version_group = "vetter"
+git_tag_name = "v{{ version }}"
+git_release_name = "v{{ version }}"
+changelog_update = true
+changelog_path = "CHANGELOG.md"
+changelog_include = ["vetter-macros", "vetter-macros-core"]
+
+[[package]]
+name = "vetter-macros"
+version_group = "vetter"
+git_tag_enable = false
+git_release_enable = false
+
+[[package]]
+name = "vetter-macros-core"
+version_group = "vetter"
+git_tag_enable = false
+git_release_enable = false

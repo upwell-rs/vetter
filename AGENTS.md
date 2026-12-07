@@ -31,8 +31,27 @@ on success, and errors in the style of `std::io::Error`. The design is the Claud
 - **Branch names.** `<branch-type>/<module>/<issue-or-feature>`, such as `feat/core/rules`.
 - **Size and stacks.** Aim for 500–1000 changed code lines per PR (tests and docs excluded);
   related PRs go in a GitHub stack (`gh stack`).
-- **Squash merges** with conventional titles: `type(scope)!: summary (#issue)`.
-- The default branch is `master`.
+- **Squash merges** with conventional titles: `type(scope)!: summary (#issue)`. Pull requests,
+  release branches included, are squash-merged (or rebased), never merged with a merge commit.
+- The default branch is `master`, and holds only stable versions. **While a release branch is
+  open, pull requests target it, not `master`.**
+
+## Releases
+
+Releases run through [release-flow](https://github.com/retrokiller543/release-flow)
+(`.github/workflows/release.yaml`, `release-plz.toml`); the README there describes the flow.
+vetter, vetter-macros and vetter-macros-core are released in lockstep, with one version, one
+changelog and one tag (`v<version>`).
+
+- **Generated changelog.** The release PR writes `CHANGELOG.md` from the conventional commits
+  since the last release; never edit it by hand. The squash-merged PR title is the entry, so
+  write it for a reader of the changelog, with `!` for a breaking change.
+- **Versions.** The workspace stays at `0.0.0` until the first release, which runs *Release* on
+  the release branch with `version: 0.1.0` and `pre: pre`. Never edit the version by hand: the
+  release PR sets it, and merging it publishes.
+- **Pre-releases** (`X.Y.Z-pre.N`, `X.Y.Z-rc.N`) publish from the release branch. The stable
+  `X.Y.Z` is set on the release branch with an empty `pre`, then the release branch is
+  squash-merged into `master`, which publishes it.
 
 ## Before every commit / PR
 
