@@ -12,6 +12,9 @@ repository = "https://github.com/upwell-rs/vetter"
 keywords = ["validation", "validate", "derive", "constraints"]
 categories = ["rust-patterns"]
 
+[workspace.dependencies]
+regex = "1.12"
+
 [workspace.lints.rust]
 unsafe_code = "warn"
 
@@ -34,3 +37,10 @@ readme = "README.md"
 
 [lints]
 workspace = true
+
+[features]
+# The `pattern` rule (`rule::Pattern`), via `regex`.
+regex = ["dep:regex"]
+
+[dependencies]
+regex = { workspace = true, optional = true }
