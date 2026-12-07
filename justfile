@@ -1,5 +1,5 @@
 # Run every gate CI runs.
-check: fmt-check lint test features test-doc doc deny msrv package
+check: fmt-check lint test features test-doc doc deny msrv ui package
 
 # Format the workspace.
 fmt:
@@ -23,7 +23,7 @@ test:
 features:
     #!/usr/bin/env bash
     set -euo pipefail
-    for feature in "" regex async; do
+    for feature in "" derive regex async; do
         echo "--- features: ${feature:-none}"
         cargo clippy --workspace --no-default-features ${feature:+--features "$feature"} --all-targets --locked -- -D warnings
         cargo nextest run --workspace --no-default-features ${feature:+--features "$feature"} --locked
@@ -54,3 +54,14 @@ msrv:
     version=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)
     rustup toolchain install "$version" --profile minimal --no-self-update
     cargo +"$version" check --workspace --all-features --all-targets --locked
+
+# The compile-fail (trybuild) cases, on the `rust-version` toolchain their `.stderr` snapshots are
+# written with; other toolchains ignore them. `TRYBUILD=overwrite just ui` rewrites the snapshots.
+ui:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    version=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)
+    rustup toolchain install "$version" --profile minimal --no-self-update
+    cargo +"$version" test --locked --test ui -- --ignored
+    cargo +"$version" test --locked --features async --test ui_async -- --ignored
+    cargo +"$version" test --locked --features regex --test ui_regex -- --ignored
