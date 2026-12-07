@@ -13,6 +13,7 @@ keywords = ["validation", "validate", "derive", "constraints"]
 categories = ["rust-patterns"]
 
 [workspace.dependencies]
+vetter-macros = { version = "=0.0.0", path = "crates/vetter-macros" }
 vetter-macros-core = { version = "=0.0.0", path = "crates/vetter-macros-core" }
 proc-macro2 = "1.0.107"
 quote = "1.0.47"
@@ -44,10 +45,16 @@ readme = "README.md"
 workspace = true
 
 [features]
-# The `pattern` rule (`rule::Pattern`), via `regex`.
-regex = ["dep:regex"]
+default = ["derive"]
+# `#[derive(Validate)]` and `#[derive(Code)]`, via `vetter-macros`.
+derive = ["dep:vetter-macros"]
+# The `pattern` rule (`rule::Pattern`), via `regex`; the derive then checks each pattern's syntax
+# at compile time.
+regex = ["dep:regex", "vetter-macros?/regex"]
 # `AsyncValidator` and `ValidateAsync`. Pulls in no runtime.
 async = []
 
 [dependencies]
+vetter-macros = { workspace = true, optional = true }
 regex = { workspace = true, optional = true }
+

@@ -86,6 +86,7 @@ name = "vetter"
 version = "0.0.0"
 dependencies = [
  "regex",
+ "vetter-macros",
 ]
 
 [[package]]
