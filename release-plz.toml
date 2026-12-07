@@ -1,6 +1,7 @@
 # Releases run through retrokiller543/release-flow (.github/workflows/release.yaml): a release PR
 # by hand on any branch, publishing when a push changes the version. Pre-releases publish from a
-# release branch (release/<topic>), stable versions from master only.
+# release branch (release/<topic>). A stable version publishes from master: running Release there,
+# or merging a release branch into master, which sets it there from the last pre-release.
 #
 # vetter, vetter-macros and vetter-macros-core are released in lockstep: they share
 # `[workspace.package] version`, and `[workspace.dependencies]` pins the macro crates to it
