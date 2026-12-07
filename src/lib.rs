@@ -1,14 +1,5 @@
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
-}
+//! Typed, declarative validation with static dispatch and no allocation on success.
+//!
+//! Rules are attributes on types (`#[derive(Validate)]`) that expand to direct comparisons.
+//! Errors follow `std::io::Error`: a small kind to match on, plus a constraint to display. They
+//! never contain the offending value.
