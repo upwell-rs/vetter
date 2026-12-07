@@ -25,6 +25,10 @@ assert_eq!(error.path().to_string(), "host");
 `validate()` stops at the first violation; `validate_all()` collects every one. Nested structs,
 `Option`, sequences and maps report their position, such as `servers.web.port` or `items[3].name`.
 
+[`examples/order.rs`](https://github.com/upwell-rs/vetter/blob/master/examples/order.rs) walks through the rest on a shop's order form: custom
+codes to match on, and validators that check against state the caller holds, such as a catalogue.
+Run it with `cargo run --example order`.
+
 ## Features
 
 - `derive` (default): `#[derive(Validate)]` and `#[derive(Code)]`, through `vetter-macros`.
