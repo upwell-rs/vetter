@@ -5,6 +5,7 @@
 //! [`Constraint`] to display. They never contain the offending value.
 
 mod error;
+mod measure;
 mod resolve;
 pub mod rule;
 mod validate;
@@ -14,6 +15,7 @@ pub use error::{
     Builtin, Code, Constraint, ErrorKind, ErrorSet, Literals, NoCode, Number, Path, RuleEntry,
     Segment, ValidationError, ValidationErrors,
 };
+pub use measure::{Compare, Len};
 pub use resolve::{Cause, Resolve, ResolveError};
 pub use rule::Rule;
 pub use validate::{RuleTable, Validate, ValidateExt};
