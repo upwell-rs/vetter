@@ -11,6 +11,7 @@ mod pattern;
 
 pub use code::parse_code;
 pub use container::parse_validate;
+pub(crate) use pattern::anchored;
 
 #[cfg(test)]
 mod tests;
