@@ -10,5 +10,5 @@ mod expand;
 pub mod model;
 mod parse;
 
-pub use expand::expand_code;
+pub use expand::{expand_code, expand_validate};
 pub use parse::{parse_code, parse_validate};
