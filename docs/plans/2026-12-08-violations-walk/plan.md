@@ -396,3 +396,16 @@ None. Settled by the user on 2026-12-08:
   No validator is re-polled without a wakeup on the first pass (pinned by
   `tests/concurrency/polls.rs`). `collected` holds early async violations in a side list and
   appends them at the first wait: linear.
+- **PR 3 as built (fail-fast future size).** `__private::first2` keeps its name and returns a
+  plain `First2` struct (pin-project-lite, `Option` sides dropped in place, a `PinnedDrop` that
+  keeps the old drop order); `both` is gone and the derive's tokens are unchanged. The `Option`
+  forwarding impl had the same doubling (`async move { match … c.await }`) and now uses an
+  `Optional` future. `tests/future_size.rs` measures every async walk's future by type and
+  asserts linear bounds; `just future-sizes` prints the report. The 14-field fixture's
+  `validate_async_in` future went from 848 MB to 3 KB. Also in scope: `collected`/`sorted` held
+  the walk twice (an `async fn` taking it by value, then `pin!`), so collect-all futures were
+  about 2× the stream's; they are now plain `Collected`/`Sorted` futures at the stream's size
+  plus at most 256 B, guarded by `collecting_walks_hold_their_stream_once`.
+- **Stack numbering (2026-12-08).** PR 1 was split at its commit seam to fit the size guide, so
+  the stack is #15 (sync walk), #16 (bench targets and tooling), #18 (async stream), then the
+  fail-fast future size. "PR 3" above means that fourth PR.

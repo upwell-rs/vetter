@@ -1,6 +1,7 @@
 //! Tests for the joins, and for the collecting walk that replaced the collecting joins, driven by
 //! futures that stay pending for a set number of polls or until a gate opens.
 
+mod drops;
 mod order;
 mod wakeups;
 

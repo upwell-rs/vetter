@@ -20,6 +20,7 @@ use futures_core::Stream;
 
 use crate::asynchronous::join::First;
 use crate::asynchronous::limit::Permits;
+use crate::asynchronous::optional::Optional;
 use crate::asynchronous::stream::{Gated, Lifted, Position, Unordered, collected};
 use crate::asynchronous::traits::{AsyncChecks, SyncPassed};
 use crate::error::{PathKey, Segment, ValidationError, ValidationErrors};
@@ -83,16 +84,10 @@ impl<T: AsyncChecks<C>, C: ?Sized> AsyncChecks<C> for Option<T> {
         permits: &impl Permits,
         passed: SyncPassed,
     ) -> impl Future<Output = Result<(), ValidationError<Self::Errors>>> + Send {
-        let check = self
-            .as_ref()
-            .map(|value| value.check_async_in(cx, permits, passed));
-
-        async move {
-            match check {
-                Some(check) => check.await,
-                None => Ok(()),
-            }
-        }
+        Optional::new(
+            self.as_ref()
+                .map(|value| value.check_async_in(cx, permits, passed)),
+        )
     }
 
     fn check_all_async_in(
@@ -100,16 +95,10 @@ impl<T: AsyncChecks<C>, C: ?Sized> AsyncChecks<C> for Option<T> {
         cx: &C,
         permits: &impl Permits,
     ) -> impl Future<Output = Result<(), ValidationErrors<Self::Errors>>> + Send {
-        let check = self
-            .as_ref()
-            .map(|value| value.check_all_async_in(cx, permits));
-
-        async move {
-            match check {
-                Some(check) => check.await,
-                None => Ok(()),
-            }
-        }
+        Optional::new(
+            self.as_ref()
+                .map(|value| value.check_all_async_in(cx, permits)),
+        )
     }
 
     fn check_each_async_in(

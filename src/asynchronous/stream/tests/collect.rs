@@ -152,3 +152,107 @@ fn collected_puts_every_sync_violation_ahead_of_many_instant_checks_in_order() {
     assert_eq!(paths(&errors), expected);
     assert_eq!(polls, 1);
 }
+
+/// A walk that sets `dropped` when dropped.
+struct Watched {
+    walk: Pin<Box<Finished<Delayed, Builtin>>>,
+    dropped: Arc<AtomicBool>,
+}
+
+impl Drop for Watched {
+    fn drop(&mut self) {
+        self.dropped.store(true, Ordering::SeqCst);
+    }
+}
+
+impl Stream for Watched {
+    type Item = (usize, ValidationError<Builtin>);
+
+    fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        self.walk.as_mut().poll_next(cx)
+    }
+}
+
+/// One check failing after `delay` polls, as a [`Watched`] walk, and its drop flag.
+fn watched(delay: usize) -> (Watched, Arc<AtomicBool>) {
+    let log = Started::default();
+    let dropped = Arc::new(AtomicBool::new(false));
+    let check = checks(&[(delay, true)], &log).pop().expect("one check");
+    let walk = Watched {
+        walk: Box::pin(check),
+        dropped: Arc::clone(&dropped),
+    };
+
+    (walk, dropped)
+}
+
+/// Polls `collector` until it is ready, by hand: whether the walk was dropped by the time it
+/// returned its output, and that output.
+fn dropped_when_ready<C>(collector: C, dropped: &AtomicBool) -> (bool, Result<(), Found>)
+where
+    C: Future<Output = Result<(), Found>>,
+{
+    let mut collector = Box::pin(collector);
+    let mut cx = Context::from_waker(Waker::noop());
+
+    loop {
+        if let Poll::Ready(output) = collector.as_mut().poll(&mut cx) {
+            return (dropped.load(Ordering::SeqCst), output);
+        }
+    }
+}
+
+#[test]
+fn collectors_drop_the_walk_before_they_return() {
+    let (collecting, collecting_dropped) = watched(2);
+    let (sorting, sorting_dropped) = watched(2);
+
+    let collected = dropped_when_ready(collected(collecting), &collecting_dropped);
+    let sorted = dropped_when_ready(sorted(sorting), &sorting_dropped);
+
+    assert!(collected.0 && sorted.0);
+    assert!(collected.1.is_err() && sorted.1.is_err());
+}
+
+#[test]
+fn collectors_dropped_while_waiting_drop_the_walk() {
+    let (collecting, collecting_dropped) = watched(5);
+    let (sorting, sorting_dropped) = watched(5);
+    let mut cx = Context::from_waker(Waker::noop());
+    let mut collected = Box::pin(collected(collecting));
+    let mut sorted = Box::pin(sorted(sorting));
+
+    assert!(collected.as_mut().poll(&mut cx).is_pending());
+    assert!(sorted.as_mut().poll(&mut cx).is_pending());
+    assert!(!collecting_dropped.load(Ordering::SeqCst));
+    assert!(!sorting_dropped.load(Ordering::SeqCst));
+
+    drop((collected, sorted));
+
+    assert!(collecting_dropped.load(Ordering::SeqCst));
+    assert!(sorting_dropped.load(Ordering::SeqCst));
+}
+
+#[test]
+#[should_panic(expected = "`Collected` polled after it finished")]
+fn collected_polled_after_it_finished_panics() {
+    let (walk, _) = watched(0);
+    let mut collected = Box::pin(collected(walk));
+    let mut cx = Context::from_waker(Waker::noop());
+
+    assert!(collected.as_mut().poll(&mut cx).is_ready());
+
+    let _ = collected.as_mut().poll(&mut cx);
+}
+
+#[test]
+#[should_panic(expected = "`Sorted` polled after it finished")]
+fn sorted_polled_after_it_finished_panics() {
+    let (walk, _) = watched(0);
+    let mut sorted = Box::pin(sorted(walk));
+    let mut cx = Context::from_waker(Waker::noop());
+
+    assert!(sorted.as_mut().poll(&mut cx).is_ready());
+
+    let _ = sorted.as_mut().poll(&mut cx);
+}
