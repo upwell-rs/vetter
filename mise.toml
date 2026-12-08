@@ -3,3 +3,10 @@
 # variables git uses for commit identity. This scopes the personal identity to
 # this directory without touching global git config. Copy .env.example to .env.
 _.file = ".env"
+
+[tools]
+# Profiling and lint tooling for `just profile` and `llvm-lines`, and to lint `scripts/`.
+# `perf` is an OS package and not pinned here (`just bench-counters` says how to install it).
+"aqua:mstange/samply" = "0.13.1"
+"cargo:cargo-llvm-lines" = "0.4.48"
+shellcheck = "0.12.0"

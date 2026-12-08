@@ -322,3 +322,6 @@ None. Settled by the user on 2026-12-08:
   The joins and the FIFO `Limit` stay vetter's own.
 - **The review gate runs per PR.** PR 1 (T2–T4) passed on 2026-12-08: fixed 24 · deferred 0 ·
   rejected 1 (divan's dev-only transitive deps). **Review** is ticked after T5's gate.
+- **Bench layout (2026-12-08).** `benches/validate.rs` and `benches/scaling.rs` became the shared
+  suites `benches/suites/{validate,scaling}.rs`, included by the targets `timing`, `alloc` and
+  `overview`. "`benches/scaling.rs` stays" now means the scaling suite in all three targets.
