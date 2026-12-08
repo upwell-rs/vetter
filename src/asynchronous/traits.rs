@@ -130,7 +130,9 @@ pub trait ValidateAsync<C: ?Sized = ()>: Validate<C> {
     /// polled, in declaration order, each async validator call holding a permit of `permits`
     /// while it runs. Each check's violations come as soon as it finishes, which can depend on
     /// timing; a check that finishes before the stream first waits comes right after the last
-    /// sync violation. A value whose type implements
+    /// sync violation. The first violation comes only once every check has been polled once, so
+    /// even a caller that drops the stream after one sync violation starts the checks `permits`
+    /// allows. A value whose type implements
     /// [`check_all_async_in`](AsyncChecks::check_all_async_in) by hand, at the top or nested (also
     /// through `Box` or `Option`), counts as one async check: all of its violations, sync ones
     /// included, come when it finishes, in its own order.

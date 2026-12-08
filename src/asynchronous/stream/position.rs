@@ -55,3 +55,12 @@ pub(crate) const fn key(position: usize, check: bool) -> usize {
 pub(crate) const fn is_check(key: usize) -> bool {
     key & 1 == 1
 }
+
+/// Puts sync violations, each with its key, in position order. The sort is stable, so the
+/// violations of one unit keep the order it found them in; nothing is sorted, or allocated, when
+/// they are in order already.
+pub(crate) fn in_position_order<T>(found: &mut [(usize, T)]) {
+    if !found.is_sorted_by_key(|(key, _)| *key) {
+        found.sort_by_key(|(key, _)| *key);
+    }
+}

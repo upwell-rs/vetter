@@ -6,15 +6,16 @@ use std::task::Poll;
 
 use futures_core::Stream;
 
-use crate::asynchronous::stream::position::is_check;
+use crate::asynchronous::stream::position::{in_position_order, is_check};
 use crate::error::{ErrorSet, ValidationError, ValidationErrors};
 
 /// Every violation of `walk`, a whole walk: the sync ones first, in position order, then each
 /// async check's as it finishes. Nothing is allocated unless a violation is found.
 ///
 /// Every sync violation is handed out by the time the walk first waits or ends, as for the
-/// stream's `SyncFirst`. A check that finishes before then is held aside, and comes right after
-/// the last sync violation.
+/// stream's `SyncFirst`. Until then each is held with its key, and a check's that finished before
+/// is held aside; then the sync ones are sorted into position order once, and the check's come
+/// right after the last of them.
 pub async fn collected<S, E>(walk: S) -> Result<(), ValidationErrors<E>>
 where
     S: Stream<Item = (usize, ValidationError<E>)>,
@@ -22,15 +23,16 @@ where
 {
     let mut walk = pin!(walk);
     let mut errors = ValidationErrors::new();
-    let mut held = Some(ValidationErrors::new());
+    let mut first = Some((Vec::new(), ValidationErrors::new()));
 
     poll_fn(|cx| {
         loop {
             let waits = match walk.as_mut().poll_next(cx) {
                 Poll::Ready(Some((key, error))) => {
-                    match &mut held {
-                        Some(held) if is_check(key) => held.push(error),
-                        _ => errors.push(error),
+                    match &mut first {
+                        Some((_, held)) if is_check(key) => held.push(error),
+                        Some((sync, _)) => sync.push((key, error)),
+                        None => errors.push(error),
                     }
 
                     continue;
@@ -39,7 +41,13 @@ where
                 Poll::Pending => true,
             };
 
-            if let Some(held) = held.take() {
+            if let Some((mut sync, held)) = first.take() {
+                in_position_order(&mut sync);
+
+                for (_, error) in sync {
+                    errors.push(error);
+                }
+
                 errors.append(held);
             }
 

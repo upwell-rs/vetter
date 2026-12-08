@@ -30,7 +30,9 @@ use super::join::merged;
 /// sibling, the merge would re-poll it when that sibling hands out a violation. The checks still
 /// start in position order, nested walks among them, since a nested walk starts its own checks
 /// when first polled: ahead of the struct's checks, it would ask for permits before checks
-/// declared earlier.
+/// declared earlier. So a nested walk's sync violations come out after those of later fields;
+/// every sync violation is out before the walk first waits, and the collector sorts them back
+/// into position order then.
 pub(super) fn collecting(derive: &Derive) -> TokenStream {
     let krate = derive.krate;
     let errors = local("__errors");

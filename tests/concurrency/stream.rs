@@ -7,7 +7,8 @@ use std::task::Poll;
 
 use futures_core::Stream;
 use vetter::{
-    ErrorSet, Limit, Unbounded, Validate, ValidateAsync, ValidationError, ValidationErrors,
+    ErrorKind, ErrorSet, Limit, Unbounded, Validate, ValidateAsync, ValidationError,
+    ValidationErrors,
 };
 
 use super::executor::{assert_send, block_on};
@@ -219,4 +220,157 @@ fn sorting_returns_declaration_order_whatever_order_the_checks_finish_in() {
     );
     assert_eq!(collected_paths(&limited), collected_paths(&sorted));
     assert_eq!(collected_paths(&sync), ["title", "count"]);
+}
+
+/// A leaf with a looked-up key and a capped count.
+#[derive(Validate)]
+struct Small {
+    #[validate(async_using = Lookup)]
+    key: String,
+    #[validate(range(max = 5))]
+    n: u32,
+}
+
+/// A nested collection, then a field-level rule.
+#[derive(Validate)]
+struct Mini {
+    #[validate(nested)]
+    a: Vec<Small>,
+    #[validate(length(max = 1))]
+    b: String,
+}
+
+/// An unknown key, so its lookup fails, with a count over the cap.
+fn over(key: &str) -> Small {
+    Small {
+        key: key.to_owned(),
+        n: 9,
+    }
+}
+
+/// Collects `value` three ways, unbounded and limited: the sync violations come first in the
+/// order of `validate_all_in`, then the lookups in some order.
+fn assert_sync_order<T>(value: &T, lab: &Lab, lookups: &[&str])
+where
+    T: ValidateAsync<Lab> + Validate<Lab>,
+{
+    let sync = collected_paths(&value.validate_all_in(lab).expect_err("sync failures"));
+    let mut expected = sync.clone();
+
+    expected.extend(lookups.iter().map(|lookup| (*lookup).to_owned()));
+
+    let collected = block_on(value.validate_all_async_in(lab)).expect_err("failures");
+    let limited = block_on(value.validate_all_async_limited_in(lab, &Limit::default()))
+        .expect_err("failures");
+    let streamed = paths(value.violations_async_in(lab, &Unbounded));
+
+    for found in [
+        collected_paths(&collected),
+        collected_paths(&limited),
+        streamed,
+    ] {
+        let (first, rest) = found.split_at(sync.len().min(found.len()));
+        let mut rest = rest.to_vec();
+        let mut lookups = lookups.to_vec();
+
+        rest.sort_unstable();
+        lookups.sort_unstable();
+
+        assert_eq!(first, sync);
+        assert_eq!(rest, lookups);
+        assert_eq!(found.len(), expected.len());
+    }
+}
+
+#[test]
+fn a_nested_sync_violation_comes_before_a_later_fields_own() {
+    let mini = Mini {
+        a: vec![over("k")],
+        b: "bb".to_owned(),
+    };
+
+    for latency in [instant, steady] {
+        let lab = Lab {
+            unknown: &["k"],
+            ..Lab::new(latency)
+        };
+
+        let sync = collected_paths(&mini.validate_all_in(&lab).expect_err("two sync failures"));
+
+        assert_eq!(sync, ["a[0].n", "b"]);
+        assert_sync_order(&mini, &lab, &["a[0].key"]);
+    }
+}
+
+/// Nested two levels deep, through `Vec<Vec<_>>` and `Option<Box<_>>`, around field-level rules,
+/// a gated nested field and a `schema` check.
+#[derive(Validate)]
+#[validate(schema = never)]
+struct Deep {
+    #[validate(length(max = 1), async_using = Lookup)]
+    head: String,
+    #[validate(nested)]
+    grid: Vec<Vec<Small>>,
+    #[validate(nested)]
+    mini: Option<Box<Mini>>,
+    #[validate(length(max = 1))]
+    #[validate(nested)]
+    gated: Vec<Small>,
+    #[validate(range(max = 5))]
+    tail: u32,
+}
+
+/// A `schema` function that rejects everything, at the struct itself.
+fn never(_deep: &Deep) -> Result<(), ValidationError<DeepErrors>> {
+    Err(ValidationError::invalid(ErrorKind::Other, "deep"))
+}
+
+#[test]
+fn nested_sync_violations_two_levels_deep_come_in_the_order_of_validate_all_in() {
+    let deep = Deep {
+        head: "hh".to_owned(),
+        grid: vec![vec![over("g00")], vec![over("g10"), over("g11")]],
+        mini: Some(Box::new(Mini {
+            a: vec![over("m0")],
+            b: "bb".to_owned(),
+        })),
+        gated: vec![over("x0"), over("x1")],
+        tail: 9,
+    };
+
+    for latency in [instant, steady, reversed] {
+        let lab = Lab {
+            unknown: &["g00", "g10", "g11", "m0", "x0", "x1"],
+            ..Lab::new(latency)
+        };
+
+        let sync = collected_paths(&deep.validate_all_in(&lab).expect_err("sync failures"));
+
+        assert_eq!(
+            sync,
+            [
+                "head",
+                "grid[0][0].n",
+                "grid[1][0].n",
+                "grid[1][1].n",
+                "mini.a[0].n",
+                "mini.b",
+                "gated",
+                "gated[0].n",
+                "gated[1].n",
+                "tail",
+                "",
+            ]
+        );
+        assert_sync_order(
+            &deep,
+            &lab,
+            &[
+                "grid[0][0].key",
+                "grid[1][0].key",
+                "grid[1][1].key",
+                "mini.a[0].key",
+            ],
+        );
+    }
 }
