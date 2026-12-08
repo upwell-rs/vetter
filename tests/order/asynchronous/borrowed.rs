@@ -63,7 +63,7 @@ fn async_only_fields_and_schema_collect_around_the_sync_errors() {
     };
 
     let sync = redeem.validate_all_in(&cx).expect_err("the schema fails");
-    let all = block_on(redeem.validate_all_async_in(&cx)).expect_err("three failures");
+    let all = block_on(redeem.validate_all_async_sorted_in(&cx)).expect_err("three failures");
     let sync_lines: Vec<String> = sync.iter().map(ToString::to_string).collect();
     let lines: Vec<String> = all.iter().map(ToString::to_string).collect();
 
@@ -131,7 +131,7 @@ fn borrowed_nested_fields_reach_their_async_validators() {
     };
 
     let error = block_on(unknown_coupon.validate_async_in(&cx)).expect_err("unknown coupon");
-    let all = block_on(two_failures.validate_all_async_in(&cx)).expect_err("two failures");
+    let all = block_on(two_failures.validate_all_async_sorted_in(&cx)).expect_err("two failures");
     let lines: Vec<String> = all.iter().map(ToString::to_string).collect();
 
     assert_send(&unknown_coupon.validate_async_in(&cx));

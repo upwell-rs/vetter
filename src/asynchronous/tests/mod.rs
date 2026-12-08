@@ -2,6 +2,7 @@
 
 pub(super) mod executor;
 mod forward;
+mod stream;
 mod validation;
 
 use std::error::Error;

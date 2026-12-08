@@ -29,29 +29,6 @@ fn first_waits_for_the_slowest_when_all_pass() {
 }
 
 #[test]
-fn all_orders_failures_by_slot_not_by_finish() {
-    let dropped = Arc::new(AtomicUsize::new(0));
-    let slots = checks(&[(6, true), (0, false), (1, true), (3, true)], &dropped)
-        .into_iter()
-        .map(collecting);
-
-    let (result, polls) = count_polls(All::new(slots));
-
-    let errors = result.expect_err("three checks fail");
-    let order: Vec<_> = errors.iter().map(index_of).collect();
-
-    assert_eq!(
-        order,
-        [
-            vec![Segment::Index(0)],
-            vec![Segment::Index(2)],
-            vec![Segment::Index(3)],
-        ]
-    );
-    assert_eq!(polls, 7);
-}
-
-#[test]
 fn first2_overlaps_and_returns_the_earlier_failure() {
     let dropped = Arc::new(AtomicUsize::new(0));
     let mut failing = checks(&[(4, true), (1, true)], &dropped).into_iter();
@@ -76,17 +53,26 @@ fn first2_overlaps_and_returns_the_earlier_failure() {
 }
 
 #[test]
-fn all2_overlaps_and_keeps_argument_order() {
-    let dropped = Arc::new(AtomicUsize::new(0));
-    let mut specs = checks(&[(5, true), (1, true)], &dropped).into_iter();
-    let left = collecting(specs.next().expect("left"));
-    let right = collecting(specs.next().expect("right"));
+fn first_returns_the_failure_woken_first_not_the_lowest_index() {
+    let gates: Vec<Arc<Gate>> = (0..3).map(|_| Arc::default()).collect();
+    let checks = gates.iter().enumerate().map(|(index, gate)| {
+        let check = Gated(Arc::clone(gate));
 
-    let (result, polls) = count_polls(all2(left, right));
+        async move { check.await.and(Err(failure(index))) }
+    });
+    let mut first = Box::pin(First::new(checks));
+    let mut cx = Context::from_waker(Waker::noop());
 
-    let errors = result.expect_err("both fail");
-    let order: Vec<_> = errors.iter().map(index_of).collect();
+    let waiting = first.as_mut().poll(&mut cx);
 
-    assert_eq!(order, [vec![Segment::Index(0)], vec![Segment::Index(1)]]);
-    assert_eq!(polls, 6);
+    gates[2].open();
+    gates[0].open();
+
+    let finished = first.as_mut().poll(&mut cx);
+
+    assert!(waiting.is_pending());
+    assert!(matches!(
+        finished,
+        Poll::Ready(Err(error)) if index_of(&error) == [Segment::Index(2)]
+    ));
 }

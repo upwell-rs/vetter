@@ -1,0 +1,154 @@
+//! The collectors: sync violations first then completion order, or position order whatever
+//! order the units finish in.
+
+use super::*;
+
+/// The path of each violation collected, in order.
+fn paths(errors: &Found) -> Vec<Vec<Segment>> {
+    errors
+        .iter()
+        .map(|error| error.path().segments().cloned().collect())
+        .collect()
+}
+
+#[test]
+fn sorted_sorts_by_position_and_keeps_each_units_order() {
+    let log = Started::default();
+    let mut both = Found::new();
+
+    both.push(failure(7));
+    both.push(failure(8));
+
+    let mut units = checks(&[(3, true), (0, true), (1, false)], &log).into_iter();
+    let (slow, fast, passing) = (
+        units.next().expect("slow"),
+        units.next().expect("fast"),
+        units.next().expect("passing"),
+    );
+    let walk = Merge::new(
+        Merge::new(slow, Errors::new(3, both)),
+        Merge::new(passing, fast),
+    );
+
+    let (result, _) = executor::count_polls(sorted(walk));
+
+    let errors = result.expect_err("three units fail");
+
+    assert_eq!(
+        paths(&errors),
+        [
+            vec![Segment::Index(0)],
+            vec![Segment::Index(1)],
+            vec![Segment::Index(7)],
+            vec![Segment::Index(8)],
+        ]
+    );
+}
+
+#[test]
+fn collected_hands_sync_violations_first_and_keeps_each_units_order() {
+    let log = Started::default();
+    let mut both = Found::new();
+
+    both.push(failure(7));
+    both.push(failure(8));
+
+    let mut units = checks(&[(3, true), (0, true), (1, false)], &log).into_iter();
+    let (slow, fast, passing) = (
+        units.next().expect("slow"),
+        units.next().expect("fast"),
+        units.next().expect("passing"),
+    );
+    let walk = Merge::new(
+        Merge::new(slow, Errors::new(3, both)),
+        Merge::new(passing, fast),
+    );
+
+    let (result, _) = executor::count_polls(collected(walk));
+
+    let errors = result.expect_err("three units fail");
+
+    assert_eq!(
+        paths(&errors),
+        [
+            vec![Segment::Index(7)],
+            vec![Segment::Index(8)],
+            vec![Segment::Index(1)],
+            vec![Segment::Index(0)],
+        ]
+    );
+}
+
+#[test]
+fn collected_passes_when_no_unit_fails() {
+    let log = Started::default();
+    let units = checks(&[(2, false), (0, false)], &log);
+
+    let (result, polls) = executor::count_polls(collected(Unordered::new(units)));
+
+    assert!(result.is_ok());
+    assert_eq!(polls, 3);
+}
+
+/// Ported from `all_orders_failures_by_slot_not_by_finish`. The collector polls again after each
+/// violation, re-polling the checks that woke themselves meanwhile, so it takes fewer task polls
+/// than the slowest check's delay plus one.
+#[test]
+fn sorted_orders_failures_by_position_not_by_finish() {
+    let log = Started::default();
+    let units = checks(&[(6, true), (0, false), (1, true), (3, true)], &log);
+
+    let (result, polls) = executor::count_polls(sorted(Unordered::new(units)));
+
+    let errors = result.expect_err("three checks fail");
+
+    assert_eq!(
+        paths(&errors),
+        [
+            vec![Segment::Index(0)],
+            vec![Segment::Index(2)],
+            vec![Segment::Index(3)],
+        ]
+    );
+    assert_eq!(polls, 5);
+}
+
+#[test]
+fn collected_orders_failures_by_finish() {
+    let log = Started::default();
+    let units = checks(&[(6, true), (0, false), (1, true), (3, true)], &log);
+
+    let (result, polls) = executor::count_polls(collected(Unordered::new(units)));
+
+    let errors = result.expect_err("three checks fail");
+
+    assert_eq!(
+        paths(&errors),
+        [
+            vec![Segment::Index(2)],
+            vec![Segment::Index(3)],
+            vec![Segment::Index(0)],
+        ]
+    );
+    assert_eq!(polls, 5);
+}
+
+#[test]
+fn collected_puts_every_sync_violation_ahead_of_many_instant_checks_in_order() {
+    let log = Started::default();
+    let elements = checks(&[(0, true); 100], &log)
+        .into_iter()
+        .enumerate()
+        .map(|(index, check)| Merge::new(check, Errors::new(100 + index, failing(&[100 + index]))));
+
+    let (result, polls) = executor::count_polls(collected(Unordered::new(elements)));
+
+    let errors = result.expect_err("every element fails twice");
+    let expected: Vec<Vec<Segment>> = (100..200)
+        .chain(0..100)
+        .map(|index| vec![Segment::Index(index)])
+        .collect();
+
+    assert_eq!(paths(&errors), expected);
+    assert_eq!(polls, 1);
+}

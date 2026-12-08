@@ -146,6 +146,8 @@ fn futures_are_send() {
     assert_send(&tree.validate_all_async_in(&lab));
     assert_send(&tree.validate_async_limited_in(&lab, &four));
     assert_send(&tree.validate_all_async_limited_in(&lab, &Unbounded));
+    assert_send(&tree.validate_all_async_sorted_in(&lab));
+    assert_send(&tree.validate_all_async_sorted_limited_in(&lab, &four));
     assert_send(&tree.check_all_async_in(&lab, &four));
     assert_send(&tree.branches.validate_async_in(&lab));
 }

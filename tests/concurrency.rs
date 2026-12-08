@@ -12,6 +12,10 @@ mod executor;
 mod fixtures;
 #[path = "concurrency/limits.rs"]
 mod limits;
+#[path = "concurrency/polls.rs"]
+mod polls;
+#[path = "concurrency/stream.rs"]
+mod stream;
 
 use vetter::{ErrorKind, Unbounded, Validate, ValidateAsync};
 
@@ -46,7 +50,7 @@ fn collecting_checks_every_well_formed_field_in_position_order() {
     leaf(&mut tree, 0, 0).key = String::new();
     leaf(&mut tree, 1, 2).qty = 0;
 
-    let result = block_on(tree.validate_all_async_in(&lab));
+    let result = block_on(tree.validate_all_async_sorted_in(&lab));
     let sync = tree.validate_all_in(&lab).expect_err("two sync failures");
 
     let errors = result.expect_err("two sync and two async failures");

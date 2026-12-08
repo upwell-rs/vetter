@@ -108,7 +108,9 @@ fn async_checks_bound_the_context_by_resolve_alone_and_thread_the_permits_and_th
     assert!(lookup_source.contains(
         "enum OrderCode where Known : :: vetter :: __private :: AsyncValidator < String >"
     ));
-    assert!(lookup_source.contains("check_all_async_in (& self . items , __cx , __permits)"));
+    assert!(
+        lookup_source.contains("check_each_async_in (& self . items , __cx , __permits , __from)")
+    );
     assert!(lookup_source.contains("__passed : :: vetter :: SyncPassed"));
     assert!(
         lookup_source.contains("check_async_in (& self . items , __cx , __permits , __passed)")
@@ -120,6 +122,45 @@ fn async_checks_bound_the_context_by_resolve_alone_and_thread_the_permits_and_th
     assert!(plain_source.contains(
         "const EMPTY : bool = < Vec < Item > as :: vetter :: AsyncChecks < __Cx >> :: EMPTY ;"
     ));
+}
+
+#[test]
+fn async_checks_stream_positioned_units_with_the_sync_ones_merged_first() {
+    let lookup = expanded(parse_quote! {
+        struct Order {
+            #[validate(length(min = 1), async_using = Known)]
+            sku: String,
+            #[validate(nested)]
+            items: Vec<Item>,
+            #[validate(range(min = 1))]
+            qty: u32,
+        }
+    });
+    let source = lookup.to_string();
+    let mut parts = source.split("fn check_each_async_in");
+    let all = parts.next().expect("the collecting walk");
+    let each = parts.next().expect("the streaming walk");
+
+    file(lookup);
+    assert!(all.contains(
+        ":: vetter :: __private :: collected (:: vetter :: AsyncChecks :: < __Cx > :: \
+         check_each_async_in (self , __cx , __permits , :: vetter :: __private :: Position :: \
+         FIRST ,) . 0 ,)"
+    ));
+    assert!(each.contains("mut __position : :: vetter :: __private :: Position"));
+    assert!(each.contains(
+        "Stream < Item = (:: core :: primitive :: usize , :: vetter :: ValidationError <"
+    ));
+    assert!(each.contains("check_each_async_in (& self . items , __cx , __permits , __from)"));
+    assert!(each.contains(":: vetter :: __private :: errors (& mut __position , __own0)"));
+    assert!(each.contains(":: vetter :: __private :: finished (& mut __position , async move {"));
+    assert!(each.contains(":: vetter :: __private :: nested (& mut __position , move | __from |"));
+    assert!(each.contains(
+        "(:: vetter :: __private :: merge2 (__unit0 , :: vetter :: __private :: merge2 (__unit3 , \
+         :: vetter :: __private :: merge2 (__unit1 , __unit2)))"
+    ));
+    assert!(each.contains("if __open0"));
+    assert!(!source.contains("all2"));
 }
 
 #[test]

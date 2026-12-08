@@ -1,5 +1,5 @@
-//! Tests for the joins, driven by futures that stay pending for a set number of polls or until
-//! a gate opens.
+//! Tests for the joins, and for the collecting walk that replaced the collecting joins, driven by
+//! futures that stay pending for a set number of polls or until a gate opens.
 
 mod order;
 mod wakeups;
@@ -11,8 +11,9 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Wake, Waker};
 
 use super::*;
+use crate::asynchronous::stream::{Finished, Unordered, collected};
 use crate::asynchronous::tests::executor::count_polls;
-use crate::error::{Builtin, ErrorKind, Segment};
+use crate::error::{Builtin, ErrorKind, Segment, ValidationErrors};
 
 type Error = ValidationError<Builtin>;
 type Errors = ValidationErrors<Builtin>;
@@ -64,10 +65,6 @@ fn checks(specs: &[(usize, bool)], dropped: &Arc<AtomicUsize>) -> Vec<Delayed> {
             dropped: Arc::clone(dropped),
         })
         .collect()
-}
-
-async fn collecting(check: Delayed) -> Result<(), Errors> {
-    check.await.map_err(Errors::from)
 }
 
 fn index_of(error: &Error) -> Vec<Segment> {
@@ -124,6 +121,20 @@ impl Future for Gated {
 
 async fn collecting_gated(check: Gated) -> Result<(), Errors> {
     check.await.map_err(Errors::from)
+}
+
+/// The collecting walk over `checks`, as a collection runs it: one unit per check at its own
+/// position, merged and collected in completion order.
+fn collect_all<F>(checks: impl IntoIterator<Item = F>) -> impl Future<Output = Result<(), Errors>>
+where
+    F: Future<Output = Result<(), Errors>>,
+{
+    let units = checks
+        .into_iter()
+        .enumerate()
+        .map(|(position, check)| Finished::new(position, check));
+
+    collected(Unordered::new(units))
 }
 
 /// A task's waker, counting its wakeups.
