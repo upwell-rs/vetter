@@ -25,6 +25,40 @@ assert_eq!(error.path().to_string(), "host");
 `validate()` stops at the first violation; `validate_all()` collects every one. Nested structs,
 `Option`, sequences and maps report their position, such as `servers.web.port` or `items[3].name`.
 
+Both are built on one required method, `Validate::violations_in`, which hands every violation to a
+sink (`&mut dyn FnMut(ValidationError<E>) -> ControlFlow<()>`) in declaration order and stops when
+the sink breaks. Use it to take the first few violations, count them or filter them without
+collecting. This keeps at most two violations, then stops the walk:
+
+```rust
+use std::ops::ControlFlow;
+
+use vetter::{Validate, ValidateExt};
+
+#[derive(Validate)]
+struct Server {
+    #[validate(length(min = 1, max = 253))]
+    host: String,
+    #[validate(range(min = 1, max = 65535))]
+    port: u16,
+}
+
+let server = Server { host: String::new(), port: 0 };
+let mut kept = Vec::new();
+
+let _ = server.violations(&mut |error| {
+    kept.push(error);
+
+    if kept.len() == 2 {
+        ControlFlow::Break(())
+    } else {
+        ControlFlow::Continue(())
+    }
+});
+
+assert_eq!(kept.len(), 2);
+```
+
 [`examples/order.rs`](https://github.com/upwell-rs/vetter/blob/master/examples/order.rs) walks through the rest on a shop's order form: custom
 codes to match on, and validators that check against state the caller holds, such as a catalogue.
 Run it with `cargo run --example order`.

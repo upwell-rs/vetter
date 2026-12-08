@@ -65,3 +65,7 @@ ui:
     cargo +"$version" test --locked --test ui -- --ignored
     cargo +"$version" test --locked --features async --test ui_async -- --ignored
     cargo +"$version" test --locked --features regex --test ui_regex -- --ignored
+
+# The divan benchmarks (`benches/`), with every feature; run on a quiet machine.
+bench:
+    cargo bench --all-features --benches
