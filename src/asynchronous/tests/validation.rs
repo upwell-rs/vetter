@@ -54,7 +54,8 @@ fn vec_collect_all_gathers_every_failure_in_order() {
     let directory = Directory::new(&["taken"]);
     let accounts = names(&["taken", "free", ""]);
 
-    let errors = block_on(accounts.validate_all_async_in(&directory)).expect_err("two failures");
+    let errors =
+        block_on(accounts.validate_all_async_sorted_in(&directory)).expect_err("two failures");
     let paths: Vec<_> = errors.iter().map(path_of).collect();
 
     assert_eq!(

@@ -238,7 +238,7 @@ None. Settled by the user on 2026-12-08:
   `feat/core/violations`; depends on: T3; files: `benches/spike.rs` (delete), `Cargo.toml`
   (its `[[bench]]`), `spike.md` (append); done when: `just bench` runs `validate` alone, and
   `spike.md` gains the before (T2) and after (T3) numbers of `benches/validate.rs`.
-- [ ] **T5 — Async violations in completion order** (no runtime; `Send` futures; no `cfg`) —
+- [x] **T5 — Async violations in completion order** (no runtime; `Send` futures; no `cfg`) —
   tier: senior, because it reshapes `ordered_all` and the `AsyncChecks` trait; branch:
   `feat/async/violations-stream`; depends on: T4; files: `src/asynchronous/{traits,forward}.rs`,
   `crates/vetter-macros-core/src/expand/{asynchronous.rs,checks.rs}`, `tests/concurrency/*`,
@@ -251,7 +251,7 @@ None. Settled by the user on 2026-12-08:
     order; fail-fast returns the first to finish, as today.
   - Done when: `just check` passes; `tests/concurrency*` pass; the new ordering tests pass; the
     async benches in `benches/validate.rs` run.
-- [ ] **Review** — `workflow:review-gate` passes on each PR of the stack before it is pushed
+- [x] **Review** — `workflow:review-gate` passes on each PR of the stack before it is pushed
 
 ## Deviations
 
@@ -325,3 +325,74 @@ None. Settled by the user on 2026-12-08:
 - **Bench layout (2026-12-08).** `benches/validate.rs` and `benches/scaling.rs` became the shared
   suites `benches/suites/{validate,scaling}.rs`, included by the targets `timing`, `alloc` and
   `overview`. "`benches/scaling.rs` stays" now means the scaling suite in all three targets.
+- **T5, as built (2026-12-08).** `ValidateAsync::violations_async_in(&self, cx, permits) -> impl
+  Stream + Send` over a new provided `AsyncChecks::check_each_async_in`; its default yields
+  `check_all_async_in`'s result at the end, so hand-written impls compile unchanged. The derive
+  and the forwarding impls stream each check as it finishes, through vetter's own `Merge` and
+  `Slots` (permits still asked for in position order). `pin-project-lite` (already approved) pins
+  the merges without `Box` or `unsafe`. `expand/asynchronous.rs` became a directory module.
+  **Departure:** `validate_all_async_in` still runs on the ordered `All`/`all2` join, not on
+  collect-and-sort over the stream, because removing them would delete the join's order and
+  wakeup tests and change a derive token assertion, which the brief forbade without asking.
+  Taken to the user.
+- **One async collect-all walk (the user, 2026-12-08).** `validate_all_async_in` collects the
+  stream and stable-sorts by position; `All`/`all2` go. Their order and wakeup tests are ported
+  to the stream's `Merge`/`Slots`, not dropped; the derive token assertion is updated. Re-bench.
+- **T5 single walk, as built.** Every unit takes a position from one counter in declaration
+  order, depth-first; `stream::collected` stable-sorts `(usize, error)` by it, so
+  `validate_all_async_in` keeps `validate_all_in`'s order. `check_each_async_in(cx, permits,
+  first) -> (stream, next)` is `#[doc(hidden)]`; `check_all_async_in` stays required. `All` and
+  `all2` are gone; `Walk::All` stays (the generated collecting setup pushes through it). The
+  join's `All` tests are ported to `collected`/`Merge`, and the derive assertion now checks
+  `check_each_async_in (… , __position)`. **Found on the way:** `all2`, an `async fn` nesting
+  `both`, made the collect-all future 117 200 B for `Server` (4 888 B for `CreateOrder`); now
+  1 112 B and 568 B. `validate_all_async` dropped from 7–11 µs to 0.15–4.6 µs. `first2` uses
+  the same `async fn` chain, so fail-fast could grow the same way with many async fields; that
+  is left for a follow-up.
+- **PR size.** T5 is +1 132 / −488 code lines, about 330 of each being the move of
+  `expand/asynchronous.rs` into a directory module.
+- **Bench tooling (the user, 2026-12-08).** On `feat/core/violations` (uncommitted): bench targets
+  `timing` (system allocator), `alloc` (`divan::AllocProfiler`) and `overview` (both suites, all
+  metrics), sharing `benches/suites/`; recipes `bench [target]`, `bench-save`, `bench-diff`
+  (POSIX sh + awk, never Python); then `profile` (samply), `bench-counters` (perf stat) and
+  `llvm-lines`, with samply, cargo-llvm-lines and shellcheck pinned in `mise.toml`. Future sizes
+  per async walk, with a guard test, go on this branch after T5's review, because T5 changes
+  them (117 KB to 1 KB). T5's `benches/validate.rs` edit (the `violations_async` bench) moves into
+  `benches/suites/validate.rs` when this branch is rebased.
+- **T5 stays one PR (the user, 2026-12-08).** The move of `expand/asynchronous.rs` into a
+  directory module is not split out. Its ~330 moved lines aren't held strictly against the size
+  guide, and the PR body notes the count with and without the move.
+- **PR 3: fail-fast future size (the user, 2026-12-08).** The T5 bug review measured the
+  fail-fast future (`first2`, an `async fn` over `both`) at 301 KB for its probe struct and
+  127 MB for a 13-field one. This was already in 0.1.0. A third PR in the stack rebuilds `first2`
+  as a plain struct, like `Merge`, and adds the future-size report and guard tests for every
+  async walk. No 0.1.x patch.
+- **Async output order (the user, 2026-12-08), replacing "collect-all sorts to declaration
+  order".** Sync violations come first and in order, because every sync rule runs before any
+  async check starts. Async checks run concurrently behind `&impl Permits` (`Limit`, `Unbounded`
+  or the user's own), and their violations come in completion order, from both the stream and
+  `validate_all_async_in`. Declaration order is opt-in, through a separate sorted method, so
+  positions stay internal. The stream's G10 tie-breaking (sorted batches, stop after each yield)
+  is reverted, which also clears N3 (fail-fast changed) and N4 (sort per violation). Kept: permits
+  requested in position order, and G9's poll savings. Breaking for `validate_all_async_in`, under
+  the series' `!`.
+- **Async output order as built.** "Sync violations first" did not hold by itself: a check that
+  finishes on its first poll came out before a later field's sync violation. Each item's key now
+  marks sync or async (position × 2, + 1 for a check; the item type and generated code are
+  unchanged); `violations_async_in` wraps the walk in `SyncFirst`, which holds async items back
+  until the walk first waits or ends, and `collected` inserts first-pass sync violations ahead of
+  async ones. The opt-in methods are `validate_all_async_sorted_in` and
+  `validate_all_async_sorted_limited_in`. `Slots` is HEAD's loop again (fail-fast unchanged);
+  `Unordered` drains each woken stream and hands items out in wake order. A nested type with a
+  hand-written `check_all_async_in` counts as one async check, so its sync violations come when it
+  finishes (documented). Validator polls equal HEAD's in every measured case; scaling collect-all
+  is 1.04× valid at 10k (was 2.7×).
+- **Correction to "as built".** Validator polls equal HEAD's only when no sync violation follows
+  a pending async unit in the same struct; otherwise one extra poll per such check on the first
+  pass (n=1000: 1130 / 3006 against 1066 / 2004). Under review as F5.
+- **Sync units first in each struct's merge tree (F5, the user).** The derive merges a struct's
+  own-rule and schema units ahead of its async checks and nested walks (positions unchanged).
+  Nested walks stay with the checks: they can wait, and they take permits when first polled.
+  No validator is re-polled without a wakeup on the first pass (pinned by
+  `tests/concurrency/polls.rs`). `collected` holds early async violations in a side list and
+  appends them at the first wait: linear.

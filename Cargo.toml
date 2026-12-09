@@ -22,6 +22,8 @@ regex-syntax = "0.8.12"
 syn = { version = "3.0.10", features = ["full"] }
 trybuild = "1"
 divan = "0.1.21"
+futures-core = { version = "0.3.31", default-features = false }
+pin-project-lite = "0.2.16"
 
 [workspace.lints.rust]
 unsafe_code = "warn"
@@ -72,12 +74,15 @@ derive = ["dep:vetter-macros"]
 # The `pattern` rule (`rule::Pattern`), via `regex`; the derive then checks each pattern's syntax
 # at compile time.
 regex = ["dep:regex", "vetter-macros?/regex"]
-# `AsyncValidator` and `ValidateAsync`. Pulls in no runtime.
-async = []
+# `AsyncValidator` and `ValidateAsync`. Pulls in no runtime: `futures-core` for the `Stream` trait
+# of `ValidateAsync::violations_async_in`, and `pin-project-lite` for the streams behind it.
+async = ["dep:futures-core", "dep:pin-project-lite"]
 
 [dependencies]
 vetter-macros = { workspace = true, optional = true }
 regex = { workspace = true, optional = true }
+futures-core = { workspace = true, optional = true }
+pin-project-lite = { workspace = true, optional = true }
 
 [dev-dependencies]
 # Path-only: cargo keeps a dev-dependency's version on publish, then needs that exact version on

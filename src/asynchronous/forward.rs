@@ -1,13 +1,14 @@
 //! `AsyncChecks` for references, smart pointers, `Option`, sequences and maps.
 //!
 //! Mirrors the sync forwarding impls: the same wrappers, the same path segments. The elements of
-//! a collection are checked concurrently, one boxed future and one waker each. A collection whose
-//! element type has no async check runs only the sync walk and allocates nothing more. The proof
-//! that the sync rules passed covers the wrapper's contents, so it is passed on unchanged.
+//! a collection are checked concurrently, one boxed future or stream and one waker each, and
+//! each element's units take the next positions in entry order. A collection whose element type
+//! has no async check runs only the sync walk and allocates nothing more. The proof that the sync
+//! rules passed covers the wrapper's contents, so it is passed on unchanged.
 //!
-//! Every future is created before the returned one is first polled and holds no borrow of the
-//! wrapper itself, so these impls need no `Sync` bounds: the derived impls they forward to
-//! carry them.
+//! Every future and stream is created before the returned one is first polled and holds no
+//! borrow of the wrapper itself, so these impls need no `Sync` bounds: the derived impls they
+//! forward to carry them.
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
@@ -15,8 +16,11 @@ use std::ops::ControlFlow;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use crate::asynchronous::join::{All, First};
+use futures_core::Stream;
+
+use crate::asynchronous::join::First;
 use crate::asynchronous::limit::Permits;
+use crate::asynchronous::stream::{Gated, Lifted, Position, Unordered, collected};
 use crate::asynchronous::traits::{AsyncChecks, SyncPassed};
 use crate::error::{PathKey, Segment, ValidationError, ValidationErrors};
 use crate::forward::walk;
@@ -46,6 +50,18 @@ macro_rules! forward_pointer {
                 permits: &impl Permits,
             ) -> impl Future<Output = Result<(), ValidationErrors<Self::Errors>>> + Send {
                 T::check_all_async_in(&**self, cx, permits)
+            }
+
+            fn check_each_async_in(
+                &self,
+                cx: &C,
+                permits: &impl Permits,
+                position: Position,
+            ) -> (
+                impl Stream<Item = (usize, ValidationError<Self::Errors>)> + Send,
+                Position,
+            ) {
+                T::check_each_async_in(&**self, cx, permits, position)
             }
         }
     };
@@ -95,6 +111,32 @@ impl<T: AsyncChecks<C>, C: ?Sized> AsyncChecks<C> for Option<T> {
             }
         }
     }
+
+    fn check_each_async_in(
+        &self,
+        cx: &C,
+        permits: &impl Permits,
+        position: Position,
+    ) -> (
+        impl Stream<Item = (usize, ValidationError<Self::Errors>)> + Send,
+        Position,
+    ) {
+        match self {
+            Some(value) => {
+                let (stream, rest) = value.check_each_async_in(cx, permits, position);
+
+                (Gated::open(stream), rest)
+            }
+            None => {
+                let mut position = position;
+
+                (
+                    Gated::closed(position.take(), ValidationErrors::new()),
+                    position,
+                )
+            }
+        }
+    }
 }
 
 /// Forwards `AsyncChecks` for a collection whose `iter()` yields `&T` in order, under `Index`
@@ -118,7 +160,19 @@ macro_rules! forward_sequence {
                 cx: &C,
                 permits: &impl Permits,
             ) -> impl Future<Output = Result<(), ValidationErrors<Self::Errors>>> + Send {
-                all(self.iter().enumerate(), cx, permits, Segment::Index)
+                collected(self.check_each_async_in(cx, permits, Position::FIRST).0)
+            }
+
+            fn check_each_async_in(
+                &self,
+                cx: &C,
+                permits: &impl Permits,
+                position: Position,
+            ) -> (
+                impl Stream<Item = (usize, ValidationError<Self::Errors>)> + Send,
+                Position,
+            ) {
+                each(self.iter().enumerate(), cx, permits, position, Segment::Index)
             }
         }
     };
@@ -155,7 +209,19 @@ macro_rules! forward_map {
                 cx: &C,
                 permits: &impl Permits,
             ) -> impl Future<Output = Result<(), ValidationErrors<Self::Errors>>> + Send {
-                all(self.iter(), cx, permits, |key: &K| key.to_segment())
+                collected(self.check_each_async_in(cx, permits, Position::FIRST).0)
+            }
+
+            fn check_each_async_in(
+                &self,
+                cx: &C,
+                permits: &impl Permits,
+                position: Position,
+            ) -> (
+                impl Stream<Item = (usize, ValidationError<Self::Errors>)> + Send,
+                Position,
+            ) {
+                each(self.iter(), cx, permits, position, |key: &K| key.to_segment())
             }
         }
     };
@@ -190,46 +256,49 @@ where
     First::new(checks.into_iter().flatten())
 }
 
-/// Every entry's sync rules now, then their async checks at once; every failure, in entry order,
-/// under its segment.
-fn all<'a, 'c, C, T, K>(
+/// Every entry's sync rules now, then their async checks at once; every failure under its
+/// segment, as soon as its check finishes.
+///
+/// Each entry's units take the next positions from `position` on, in entry order; the second
+/// value is the position after them. Without async checks the sync walk is one unit.
+fn each<'a, 'c, C, T, K>(
     entries: impl Iterator<Item = (K, &'a T)>,
     cx: &'c C,
     permits: &impl Permits,
+    mut position: Position,
     segment: fn(K) -> Segment,
-) -> impl Future<Output = Result<(), ValidationErrors<T::Errors>>> + Send
+) -> (
+    impl Stream<Item = (usize, ValidationError<T::Errors>)> + Send,
+    Position,
+)
 where
     C: ?Sized,
     T: AsyncChecks<C> + ?Sized + 'a,
     K: Copy + Send,
 {
-    let checks = match T::EMPTY {
-        true => {
-            let mut errors = ValidationErrors::new();
-            let _ = walk::each(
-                entries,
-                cx,
-                &mut |error| {
-                    errors.push(error);
+    if T::EMPTY {
+        let mut errors = ValidationErrors::new();
+        let _ = walk::each(
+            entries,
+            cx,
+            &mut |error| {
+                errors.push(error);
 
-                    ControlFlow::Continue(())
-                },
-                segment,
-            );
+                ControlFlow::Continue(())
+            },
+            segment,
+        );
 
-            Err(errors.into_result())
-        }
-        false => Ok(All::new(entries.map(|(key, item)| {
-            let check = item.check_all_async_in(cx, permits);
-
-            async move { check.await.map_err(|errors| errors.at(segment(key))) }
-        }))),
-    };
-
-    async move {
-        match checks {
-            Ok(join) => join.await,
-            Err(checked) => checked,
-        }
+        return (Gated::closed(position.take(), errors), position);
     }
+
+    let elements = Unordered::new(entries.map(|(key, item)| {
+        let stream = position.walk(|from| item.check_each_async_in(cx, permits, from));
+
+        Lifted::new(stream, move |(at, error)| {
+            (at, ValidationError::at(error, segment(key)))
+        })
+    }));
+
+    (Gated::open(elements), position)
 }

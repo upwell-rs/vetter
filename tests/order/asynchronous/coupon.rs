@@ -92,7 +92,7 @@ fn collecting_checks_every_well_formed_field_in_position_order() {
     let cx = Checkout::new();
     let order = place("FAKE-99", vec![item("abc", 1), item("nope", 1)]);
 
-    let errors = block_on(order.validate_all_async_in(&cx)).expect_err("two failures");
+    let errors = block_on(order.validate_all_async_sorted_in(&cx)).expect_err("two failures");
     let lines: Vec<String> = errors.iter().map(ToString::to_string).collect();
 
     assert_eq!(

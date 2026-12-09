@@ -69,7 +69,10 @@ Run it with `cargo run --example order`.
 - `regex`: the `pattern` rule, through the `regex` crate. A pattern matches the whole value, and
   the derive rejects an invalid one at compile time. A pattern past the `regex` crate's size limit
   is not caught there and panics on first use.
-- `async`: `AsyncValidator` and `ValidateAsync`. It pulls in no runtime.
+- `async`: `AsyncValidator` and `ValidateAsync`. `validate_all_async_in` returns the sync
+  violations first, then each async check's as it finishes; `violations_async_in` streams them in
+  that order, as a `futures_core::Stream`, and `validate_all_async_sorted_in` returns them in
+  declaration order. It pulls in no runtime.
 
 Features only add API: enabling one never changes an existing signature or behaviour.
 

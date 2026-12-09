@@ -135,10 +135,12 @@ where
 #[test]
 fn joins_repoll_only_the_checks_that_were_woken() {
     let first = polls_with_one_gate_opened(First::new);
-    let all = polls_with_one_gate_opened(|gates| All::new(gates.into_iter().map(collecting_gated)));
+    let collected = polls_with_one_gate_opened(|gates| {
+        Box::pin(collect_all(gates.into_iter().map(collecting_gated)))
+    });
 
     assert_eq!(first, (vec![2, 2, 2, 2], [1, 3]));
-    assert_eq!(all, first);
+    assert_eq!(collected, first);
 }
 
 #[test]
@@ -147,12 +149,15 @@ fn joins_finish_when_woken_from_other_threads() {
 
     for _ in 0..ROUNDS {
         let (first, first_polls) = opened_from_other_threads(First::new);
-        let (all, all_polls) =
-            opened_from_other_threads(|gates| All::new(gates.into_iter().map(collecting_gated)));
+        let (collected, collected_polls) =
+            opened_from_other_threads(|gates| collect_all(gates.into_iter().map(collecting_gated)));
 
-        assert!(first.is_ok() && all.is_ok());
+        assert!(first.is_ok() && collected.is_ok());
         assert!(first_polls <= 2, "a check was polled {first_polls} times");
-        assert!(all_polls <= 2, "a check was polled {all_polls} times");
+        assert!(
+            collected_polls <= 2,
+            "a check was polled {collected_polls} times"
+        );
     }
 }
 
@@ -180,10 +185,10 @@ fn a_check_woken_twice_before_its_next_poll_is_polled_once() {
 #[test]
 fn a_finished_check_woken_again_is_not_polled_and_late_wakeups_are_harmless() {
     let first = polls_with_a_finished_check_woken(First::new);
-    let all = polls_with_a_finished_check_woken(|gates| {
-        All::new(gates.into_iter().map(collecting_gated))
+    let collected = polls_with_a_finished_check_woken(|gates| {
+        Box::pin(collect_all(gates.into_iter().map(collecting_gated)))
     });
 
     assert_eq!(first, ([1, 2], true));
-    assert_eq!(all, first);
+    assert_eq!(collected, first);
 }
