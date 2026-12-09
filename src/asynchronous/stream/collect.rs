@@ -1,13 +1,42 @@
 //! Collecting a streaming walk, sync violations first or all in position order.
+//!
+//! Both collectors are plain futures rather than `async fn`s, which would hold the walk twice, as
+//! their argument and pinned inside, and so double the size of every collecting walk. Each one
+//! drops the walk as soon as it ends, before returning its output.
 
-use std::future::poll_fn;
-use std::pin::{Pin, pin};
-use std::task::Poll;
+use std::future::Future;
+use std::mem;
+use std::pin::Pin;
+use std::task::{Context, Poll};
 
 use futures_core::Stream;
+use pin_project_lite::pin_project;
 
 use crate::asynchronous::stream::position::{in_position_order, is_check};
 use crate::error::{ErrorSet, ValidationError, ValidationErrors};
+
+pin_project! {
+    /// Every violation of a walk, the sync ones first; see [`collected`].
+    pub struct Collected<S, E: ErrorSet> {
+        #[pin]
+        walk: Option<S>,
+        errors: ValidationErrors<E>,
+        first: Option<FirstPass<E>>,
+    }
+}
+
+/// What [`Collected`] holds until its walk first waits or ends: the sync violations with their
+/// keys, and the violations of the checks that finished meanwhile.
+type FirstPass<E> = (Vec<(usize, ValidationError<E>)>, ValidationErrors<E>);
+
+pin_project! {
+    /// Every violation of a walk, in position order; see [`sorted`].
+    pub(crate) struct Sorted<S, E: ErrorSet> {
+        #[pin]
+        walk: Option<S>,
+        found: Vec<(usize, ValidationError<E>)>,
+    }
+}
 
 /// Every violation of `walk`, a whole walk: the sync ones first, in position order, then each
 /// async check's as it finishes. Nothing is allocated unless a violation is found.
@@ -16,50 +45,63 @@ use crate::error::{ErrorSet, ValidationError, ValidationErrors};
 /// stream's `SyncFirst`. Until then each is held with its key, and a check's that finished before
 /// is held aside; then the sync ones are sorted into position order once, and the check's come
 /// right after the last of them.
-pub async fn collected<S, E>(walk: S) -> Result<(), ValidationErrors<E>>
+pub fn collected<S, E>(walk: S) -> Collected<S, E>
 where
     S: Stream<Item = (usize, ValidationError<E>)>,
     E: ErrorSet,
 {
-    let mut walk = pin!(walk);
-    let mut errors = ValidationErrors::new();
-    let mut first = Some((Vec::new(), ValidationErrors::new()));
+    Collected {
+        walk: Some(walk),
+        errors: ValidationErrors::new(),
+        first: Some((Vec::new(), ValidationErrors::new())),
+    }
+}
 
-    poll_fn(|cx| {
-        loop {
-            let waits = match walk.as_mut().poll_next(cx) {
-                Poll::Ready(Some((key, error))) => {
-                    match &mut first {
-                        Some((_, held)) if is_check(key) => held.push(error),
-                        Some((sync, _)) => sync.push((key, error)),
-                        None => errors.push(error),
-                    }
+impl<S, E> Future for Collected<S, E>
+where
+    S: Stream<Item = (usize, ValidationError<E>)>,
+    E: ErrorSet,
+{
+    type Output = Result<(), ValidationErrors<E>>;
 
-                    continue;
-                }
-                Poll::Ready(None) => false,
-                Poll::Pending => true,
-            };
+    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        let mut this = self.project();
+        let mut walk = this
+            .walk
+            .as_mut()
+            .as_pin_mut()
+            .expect("`Collected` polled after it finished");
 
-            if let Some((mut sync, held)) = first.take() {
-                in_position_order(&mut sync);
+        let waits = loop {
+            match walk.as_mut().poll_next(cx) {
+                Poll::Ready(Some((key, error))) => match this.first {
+                    Some((_, held)) if is_check(key) => held.push(error),
+                    Some((sync, _)) => sync.push((key, error)),
+                    None => this.errors.push(error),
+                },
+                Poll::Ready(None) => break false,
+                Poll::Pending => break true,
+            }
+        };
 
-                for (_, error) in sync {
-                    errors.push(error);
-                }
+        if let Some((mut sync, held)) = this.first.take() {
+            in_position_order(&mut sync);
 
-                errors.append(held);
+            for (_, error) in sync {
+                this.errors.push(error);
             }
 
-            return match waits {
-                true => Poll::Pending,
-                false => Poll::Ready(()),
-            };
+            this.errors.append(held);
         }
-    })
-    .await;
 
-    errors.into_result()
+        if waits {
+            return Poll::Pending;
+        }
+
+        this.walk.set(None);
+
+        Poll::Ready(mem::take(this.errors).into_result())
+    }
 }
 
 /// Every violation of `walk`, in position order whatever order its checks finish in.
@@ -68,35 +110,51 @@ where
 /// element, so positions rise in declaration order, nested values included. The sort is stable,
 /// so the violations of one unit keep the order it found them in. Nothing is allocated unless a
 /// violation is found.
-pub(crate) async fn sorted<S, E>(walk: S) -> Result<(), ValidationErrors<E>>
+pub(crate) fn sorted<S, E>(walk: S) -> Sorted<S, E>
 where
     S: Stream<Item = (usize, ValidationError<E>)>,
     E: ErrorSet,
 {
-    let mut found = Vec::new();
-    let mut errors = ValidationErrors::new();
-
-    drained(pin!(walk), |item| found.push(item)).await;
-    found.sort_by_key(|(key, _)| *key);
-
-    for (_, error) in found {
-        errors.push(error);
+    Sorted {
+        walk: Some(walk),
+        found: Vec::new(),
     }
-
-    errors.into_result()
 }
 
-/// Hands every item of `stream` to `found` until it ends; pinned by the caller, so the stream is
-/// not moved into this future.
-async fn drained<S: Stream>(mut stream: Pin<&mut S>, mut found: impl FnMut(S::Item)) {
-    poll_fn(|cx| {
+impl<S, E> Future for Sorted<S, E>
+where
+    S: Stream<Item = (usize, ValidationError<E>)>,
+    E: ErrorSet,
+{
+    type Output = Result<(), ValidationErrors<E>>;
+
+    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        let mut this = self.project();
+        let mut walk = this
+            .walk
+            .as_mut()
+            .as_pin_mut()
+            .expect("`Sorted` polled after it finished");
+        let mut errors = ValidationErrors::new();
+
         loop {
-            match stream.as_mut().poll_next(cx) {
-                Poll::Ready(Some(item)) => found(item),
-                Poll::Ready(None) => return Poll::Ready(()),
+            match walk.as_mut().poll_next(cx) {
+                Poll::Ready(Some(item)) => this.found.push(item),
+                Poll::Ready(None) => break,
                 Poll::Pending => return Poll::Pending,
             }
         }
-    })
-    .await;
+
+        this.walk.set(None);
+
+        let mut found = mem::take(this.found);
+
+        found.sort_by_key(|(key, _)| *key);
+
+        for (_, error) in found {
+            errors.push(error);
+        }
+
+        Poll::Ready(errors.into_result())
+    }
 }

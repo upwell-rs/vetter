@@ -7,6 +7,7 @@
 mod forward;
 pub(crate) mod join;
 mod limit;
+mod optional;
 mod slots;
 pub(crate) mod stream;
 mod traits;

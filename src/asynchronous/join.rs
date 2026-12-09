@@ -3,13 +3,15 @@
 //!
 //! A collection joins its elements through [`Slots`]: each element's future is boxed and polled
 //! with a waker of its own, so a wakeup re-polls only that future. Siblings of a struct join two
-//! at a time with stack pinning, which allocates nothing and re-polls both sides on each wake: a
-//! struct has a fixed few fields.
+//! at a time through [`First2`], pinned in place, which allocates nothing and re-polls both sides
+//! on each wake: a struct has a fixed few fields.
 
-use std::future::{Future, poll_fn};
+use std::future::Future;
 use std::ops::ControlFlow;
-use std::pin::{Pin, pin};
+use std::pin::Pin;
 use std::task::{Context, Poll};
+
+use pin_project_lite::pin_project;
 
 use crate::asynchronous::slots::Slots;
 use crate::error::{ErrorSet, ValidationError};
@@ -62,65 +64,119 @@ where
     }
 }
 
+pin_project! {
+    /// Two checks at once; the first failure to finish wins and drops the other.
+    ///
+    /// Each poll polls the left check, then the right, skipping one that has passed. A plain
+    /// struct rather than an `async fn`, so a chain of them is as large as its checks together:
+    /// an `async fn` keeps its arguments beside the join it awaits, which keeps them again, so
+    /// the size multiplies at every link of the chain.
+    ///
+    /// Both checks are dropped, the right one first, before it returns its output, or when it is
+    /// dropped once polled; never polled, it drops them in order. That is the order of the
+    /// `async fn` it replaced, which `polled` and the `PinnedDrop` keep, so validators whose drop
+    /// does something, such as cancelling a call or returning a permit, see the same order;
+    /// `join/tests/drops.rs` pins it.
+    pub struct First2<A, B> {
+        #[pin]
+        left: Option<A>,
+        #[pin]
+        right: Option<B>,
+        left_passed: bool,
+        right_passed: bool,
+        polled: bool,
+    }
+
+    impl<A, B> PinnedDrop for First2<A, B> {
+        fn drop(this: Pin<&mut Self>) {
+            let mut this = this.project();
+
+            if *this.polled {
+                this.right.set(None);
+                this.left.set(None);
+            }
+        }
+    }
+}
+
 /// Runs two checks at once; the first failure to finish wins and drops the other.
-pub async fn first2<A, B, E>(left: A, right: B) -> Result<(), ValidationError<E>>
+pub fn first2<A, B, E>(left: A, right: B) -> First2<A, B>
 where
     A: Future<Output = Result<(), ValidationError<E>>>,
     B: Future<Output = Result<(), ValidationError<E>>>,
     E: ErrorSet,
 {
-    let (left, right) = both(left, right, Result::is_err).await;
-
-    match (left, right) {
-        (Some(Err(error)), _) | (_, Some(Err(error))) => Err(error),
-        _ => Ok(()),
+    First2 {
+        left: Some(left),
+        right: Some(right),
+        left_passed: false,
+        right_passed: false,
+        polled: false,
     }
 }
 
-/// Polls both futures until both are done, or until one's output satisfies `stop`.
-async fn both<T>(
-    left: impl Future<Output = T>,
-    right: impl Future<Output = T>,
-    stop: impl Fn(&T) -> bool,
-) -> (Option<T>, Option<T>) {
-    let mut left = pin!(left);
-    let mut right = pin!(right);
-    let mut outputs = (None, None);
+impl<A, B, E> Future for First2<A, B>
+where
+    A: Future<Output = Result<(), ValidationError<E>>>,
+    B: Future<Output = Result<(), ValidationError<E>>>,
+    E: ErrorSet,
+{
+    type Output = Result<(), ValidationError<E>>;
 
-    poll_fn(|cx| {
-        if outputs.0.is_none()
-            && let Poll::Ready(output) = left.as_mut().poll(cx)
-        {
-            let done = stop(&output);
+    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        let mut this = self.project();
 
-            outputs.0 = Some(output);
+        assert!(
+            this.left.is_some() || this.right.is_some(),
+            "`First2` polled after it finished"
+        );
 
-            if done {
-                return Poll::Ready(());
-            }
+        *this.polled = true;
+
+        let failed = match failure(this.left.as_mut(), this.left_passed, cx) {
+            Some(error) => Some(error),
+            None => failure(this.right.as_mut(), this.right_passed, cx),
+        };
+
+        if failed.is_none() && !(*this.left_passed && *this.right_passed) {
+            return Poll::Pending;
         }
 
-        if outputs.1.is_none()
-            && let Poll::Ready(output) = right.as_mut().poll(cx)
-        {
-            let done = stop(&output);
+        this.right.set(None);
+        this.left.set(None);
 
-            outputs.1 = Some(output);
+        Poll::Ready(failed.map_or(Ok(()), Err))
+    }
+}
 
-            if done {
-                return Poll::Ready(());
-            }
+/// Polls `check` unless it has `passed`: its failure if it fails now; marks it `passed` when it
+/// passes.
+fn failure<F, E>(
+    check: Pin<&mut Option<F>>,
+    passed: &mut bool,
+    cx: &mut Context<'_>,
+) -> Option<ValidationError<E>>
+where
+    F: Future<Output = Result<(), ValidationError<E>>>,
+    E: ErrorSet,
+{
+    if *passed {
+        return None;
+    }
+
+    let check = check
+        .as_pin_mut()
+        .expect("a running join holds both checks");
+
+    match check.poll(cx) {
+        Poll::Ready(Ok(())) => {
+            *passed = true;
+
+            None
         }
-
-        if outputs.0.is_some() && outputs.1.is_some() {
-            return Poll::Ready(());
-        }
-
-        Poll::Pending
-    })
-    .await;
-
-    outputs
+        Poll::Ready(Err(error)) => Some(error),
+        Poll::Pending => None,
+    }
 }
 
 #[cfg(test)]

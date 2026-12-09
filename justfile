@@ -35,6 +35,12 @@ features:
 test-doc:
     cargo test --workspace --all-features --doc --locked
 
+# The size in bytes of every async walk's future or stream, for a small, a wide and a nested type
+# and for `Box` and `Option` around the wide one (`tests/future_size.rs`). The tests guard the
+# sizes, which `just test` checks too; this prints them.
+future-sizes:
+    cargo test --all-features --locked --test future_size -- --nocapture --test-threads=1
+
 # Rustdoc with warnings denied, without features and with every feature, so a doc link to a
 # feature-gated item cannot break either build.
 doc:
