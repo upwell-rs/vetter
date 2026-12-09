@@ -147,6 +147,7 @@ impl Input {
     }
 }
 
+/// An item with `sku` and `quantity`.
 fn item(sku: &str, quantity: u32) -> Item {
     Item {
         sku: sku.to_owned(),

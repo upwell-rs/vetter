@@ -31,6 +31,7 @@ pub fn coupon_live(coupon: &str) -> bool {
     !coupon.starts_with("OLD")
 }
 
+/// An order line with `sku` and `quantity`.
 fn line(sku: &str, quantity: u32) -> Item {
     Item {
         sku: sku.to_owned(),

@@ -47,12 +47,17 @@ readme = "README.md"
 workspace = true
 
 [[bench]]
-name = "validate"
+name = "timing"
 harness = false
 required-features = ["derive", "async"]
 
 [[bench]]
-name = "scaling"
+name = "alloc"
+harness = false
+required-features = ["derive", "async"]
+
+[[bench]]
+name = "overview"
 harness = false
 required-features = ["derive", "async"]
 
