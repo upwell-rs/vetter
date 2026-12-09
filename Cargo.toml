@@ -21,6 +21,7 @@ regex = "1.12"
 regex-syntax = "0.8.12"
 syn = { version = "3.0.10", features = ["full"] }
 trybuild = "1"
+divan = "0.1.21"
 
 [workspace.lints.rust]
 unsafe_code = "warn"
@@ -45,6 +46,16 @@ readme = "README.md"
 [lints]
 workspace = true
 
+[[bench]]
+name = "validate"
+harness = false
+required-features = ["derive", "async"]
+
+[[bench]]
+name = "scaling"
+harness = false
+required-features = ["derive", "async"]
+
 [[example]]
 name = "order"
 required-features = ["derive"]
@@ -68,3 +79,4 @@ regex = { workspace = true, optional = true }
 # crates.io first, while release-plz orders the crates by their normal dependencies alone.
 vetter-macros = { path = "crates/vetter-macros" }
 trybuild.workspace = true
+divan.workspace = true

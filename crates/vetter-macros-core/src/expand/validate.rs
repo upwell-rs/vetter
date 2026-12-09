@@ -5,7 +5,7 @@ use quote::quote;
 use syn::{DeriveInput, parse_quote};
 
 use super::asynchronous::validate_async;
-use super::checks::{Call, Walk, body, local, nested_check, own_checks, schema_checks};
+use super::checks::{Walk, body, local, nested_visit, own_checks, schema_checks};
 use super::context::Derive;
 use crate::parse_validate;
 
@@ -61,7 +61,8 @@ fn rule_table(derive: &Derive) -> TokenStream {
     }
 }
 
-/// The `Validate<C>` impl: every field in declaration order, then the `schema` functions.
+/// The `Validate<C>` impl, one `violations_in` walk: every field in declaration order, then the
+/// `schema` functions.
 fn validate(derive: &Derive) -> TokenStream {
     let krate = derive.krate;
     let ident = &derive.container.ident;
@@ -69,43 +70,30 @@ fn validate(derive: &Derive) -> TokenStream {
     let (impl_generics, _, where_clause) = generics.split_for_impl();
     let (_, type_generics, _) = derive.container.generics.split_for_impl();
     let cx = local("__cx");
+    let sink = local("__sink");
     let errors = quote!(<Self as #krate::RuleTable>::Errors);
-    let steps = |walk| {
-        let fields: TokenStream = derive
-            .fields
-            .iter()
-            .map(|plan| {
-                let method = match walk {
-                    Walk::First => quote!(Validate::<__Cx>::validate_in),
-                    Walk::All => quote!(Validate::<__Cx>::validate_all_in),
-                };
-                let own = own_checks(derive, plan, walk);
-                let nested = nested_check(derive, plan, walk, &method, Call::Sync);
+    let fields: TokenStream = derive
+        .fields
+        .iter()
+        .map(|plan| {
+            let method = quote!(Validate::<__Cx>::violations_in);
+            let own = own_checks(derive, plan, Walk::Visit);
+            let nested = nested_visit(derive, plan, &method);
 
-                quote!(#own #nested)
-            })
-            .collect();
-        let schema = schema_checks(derive, walk);
-
-        body(derive, walk, &quote!(#fields #schema))
-    };
-    let first = steps(Walk::First);
-    let all = steps(Walk::All);
+            quote!(#own #nested)
+        })
+        .collect();
+    let schema = schema_checks(derive, Walk::Visit);
+    let steps = body(&quote!(#fields #schema));
 
     quote! {
         impl #impl_generics #krate::Validate<__Cx> for #ident #type_generics #where_clause {
-            fn validate_in(
+            fn violations_in(
                 &self,
                 #cx: &__Cx,
-            ) -> ::core::result::Result<(), #krate::ValidationError<#errors>> {
-                #first
-            }
-
-            fn validate_all_in(
-                &self,
-                #cx: &__Cx,
-            ) -> ::core::result::Result<(), #krate::ValidationErrors<#errors>> {
-                #all
+                #sink: &mut #krate::Sink<'_, #errors>,
+            ) -> ::core::ops::ControlFlow<()> {
+                #steps
             }
         }
     }

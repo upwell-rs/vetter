@@ -99,12 +99,8 @@ impl RuleTable for Ranked {
 }
 
 impl Validate<Directory> for Ranked {
-    fn validate_in(&self, cx: &Directory) -> Result<(), ValidationError<AccountErrors>> {
-        self.1.validate_in(cx)
-    }
-
-    fn validate_all_in(&self, cx: &Directory) -> Result<(), ValidationErrors<AccountErrors>> {
-        self.1.validate_all_in(cx)
+    fn violations_in(&self, cx: &Directory, sink: &mut Sink<'_, AccountErrors>) -> ControlFlow<()> {
+        self.1.violations_in(cx, sink)
     }
 }
 

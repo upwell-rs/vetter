@@ -11,6 +11,7 @@
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
+use std::ops::ControlFlow;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -200,10 +201,24 @@ fn all<'a, 'c, C, T, K>(
 where
     C: ?Sized,
     T: AsyncChecks<C> + ?Sized + 'a,
-    K: Send,
+    K: Copy + Send,
 {
     let checks = match T::EMPTY {
-        true => Err(walk::all(entries, cx, segment)),
+        true => {
+            let mut errors = ValidationErrors::new();
+            let _ = walk::each(
+                entries,
+                cx,
+                &mut |error| {
+                    errors.push(error);
+
+                    ControlFlow::Continue(())
+                },
+                segment,
+            );
+
+            Err(errors.into_result())
+        }
         false => Ok(All::new(entries.map(|(key, item)| {
             let check = item.check_all_async_in(cx, permits);
 

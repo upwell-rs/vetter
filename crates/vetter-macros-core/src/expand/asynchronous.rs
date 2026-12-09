@@ -162,7 +162,7 @@ fn ordered_first(derive: &Derive) -> TokenStream {
 
         if plan.nested.is_some() {
             let method = quote!(AsyncChecks::<__Cx>::check_async_in);
-            let check = nested_check(derive, plan, Walk::First, &method, Call::Async);
+            let check = nested_check(derive, plan, &method);
 
             units.push(quote!(async { #check #ok }));
         }
