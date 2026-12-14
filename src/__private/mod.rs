@@ -16,7 +16,9 @@ mod missing_regex;
 mod pattern;
 
 #[cfg(feature = "async")]
-pub use self::asynchronous::{all2, first2, validate_async_with};
+pub use self::asynchronous::{
+    Position, Stream, collected, errors, finished, first2, merge2, nested, validate_async_with,
+};
 pub use self::bounded::Bounded;
 pub use self::checks::{NON_EMPTY, check, length_constraint, one_of_constraint, range_constraint};
 #[cfg(not(feature = "async"))]

@@ -3,13 +3,15 @@
 //! A future that stays pending without arranging a wakeup fails the test instead of passing by
 //! being polled again, so a lost wakeup shows.
 
-use std::future::Future;
+use std::future::{Future, poll_fn};
 use std::pin::pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::task::{Context, Poll, Wake, Waker};
 use std::thread::{self, Thread};
 use std::time::{Duration, Instant};
+
+use futures_core::Stream;
 
 /// How long a pending future may go without a wakeup before the test fails.
 const STALL: Duration = Duration::from_secs(10);
@@ -60,6 +62,28 @@ pub(crate) fn count_polls<F: Future>(future: F) -> (F::Output, usize) {
 /// Runs `future` to completion and returns its output; see [`count_polls`].
 pub(crate) fn block_on<F: Future>(future: F) -> F::Output {
     count_polls(future).0
+}
+
+/// Drives `stream` to its end on [`count_polls`]; returns its items in order and the polls of the
+/// task that took.
+///
+/// The task polls the stream again after each item, within the same poll of the task, so a part
+/// of the stream that woke itself can be polled more than once per poll of the task.
+pub(crate) fn drain<S: Stream>(stream: S) -> (Vec<S::Item>, usize) {
+    let mut stream = pin!(stream);
+    let mut items = Vec::new();
+
+    let ((), polls) = count_polls(poll_fn(|cx| {
+        loop {
+            match stream.as_mut().poll_next(cx) {
+                Poll::Ready(Some(item)) => items.push(item),
+                Poll::Ready(None) => return Poll::Ready(()),
+                Poll::Pending => return Poll::Pending,
+            }
+        }
+    }));
+
+    (items, polls)
 }
 
 /// Fails to compile unless `T` is `Send`.

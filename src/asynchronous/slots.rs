@@ -1,7 +1,7 @@
-//! The futures of a collection join, each polled with a waker of its own, so a wakeup re-polls
-//! only the future it belongs to.
+//! The futures or streams of a collection join, each polled with a waker of its own, so a wakeup
+//! re-polls only the unit it belongs to.
 //!
-//! Each future is boxed, so it can be polled through `Pin<Box<_>>` without a pinning projection,
+//! Each unit is boxed, so it can be polled through `Pin<Box<_>>` without a pinning projection,
 //! and each waker is one small `Arc`: two allocations per element, on the async path only.
 
 use std::mem;
@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::task::{Context, Poll, Wake, Waker};
 
-/// The futures of a collection join and their wakers; at least one.
+/// The units of a collection join, futures or streams, and their wakers; at least one.
 pub(crate) struct Slots<F> {
     slots: Vec<Slot<F>>,
     woken: Arc<Mutex<Woken>>,
@@ -20,9 +20,9 @@ pub(crate) struct Slots<F> {
     running: usize,
 }
 
-/// One future, `None` once it has finished, with the waker it is polled with.
+/// One unit, `None` once it has finished, with the waker it is polled with.
 struct Slot<F> {
-    future: Option<Pin<Box<F>>>,
+    unit: Option<Pin<Box<F>>>,
     signal: Arc<Signal>,
     waker: Waker,
 }
@@ -45,25 +45,25 @@ struct Signal {
     woken: Arc<Mutex<Woken>>,
 }
 
-impl<F: Future> Slots<F> {
-    /// The slots of `futures`, all of them due for a first poll; `None` without futures, which
+impl<F> Slots<F> {
+    /// The slots of `units`, all of them due for a first poll; `None` without units, which
     /// allocates nothing.
-    pub(crate) fn new(futures: impl IntoIterator<Item = F>) -> Option<Self> {
-        let futures: Vec<_> = futures.into_iter().map(Box::pin).collect();
+    pub(crate) fn new(units: impl IntoIterator<Item = F>) -> Option<Self> {
+        let units: Vec<_> = units.into_iter().map(Box::pin).collect();
 
-        if futures.is_empty() {
+        if units.is_empty() {
             return None;
         }
 
-        let count = futures.len();
+        let count = units.len();
         let woken = Arc::new(Mutex::new(Woken {
             slots: (0..count).collect(),
             task: None,
         }));
-        let slots = futures
+        let slots = units
             .into_iter()
             .enumerate()
-            .map(|(index, future)| {
+            .map(|(index, unit)| {
                 let signal = Arc::new(Signal {
                     index,
                     queued: AtomicBool::new(true),
@@ -71,7 +71,7 @@ impl<F: Future> Slots<F> {
                 });
 
                 Slot {
-                    future: Some(future),
+                    unit: Some(unit),
                     waker: Waker::from(Arc::clone(&signal)),
                     signal,
                 }
@@ -87,15 +87,17 @@ impl<F: Future> Slots<F> {
         })
     }
 
-    /// Polls each slot woken since the last call, once, and hands each output to `ready` with
-    /// its slot's index, stopping early when `ready` breaks.
+    /// Hands each slot woken since the last call to `poll`, once, with its unit and the slot's
+    /// own context, in the order they were woken, stopping early when `poll` breaks.
     ///
-    /// A slot woken while this runs is polled on the next call; its wakeup wakes the task. The
-    /// slots after a break are not polled again, so the caller drops them all then.
+    /// Every slot starts out woken, in index order. `poll` answers `Ready` once the unit has
+    /// finished, which drops it, and `Pending` while it waits for a wakeup. A slot woken while
+    /// this runs is polled on the next call; its wakeup wakes the task. The slots after a break
+    /// are not polled again, so the caller drops them all then.
     pub(crate) fn poll_woken<B>(
         &mut self,
         cx: &mut Context<'_>,
-        mut ready: impl FnMut(usize, F::Output) -> ControlFlow<B>,
+        mut poll: impl FnMut(Pin<&mut F>, &mut Context<'_>) -> ControlFlow<B, Poll<()>>,
     ) -> ControlFlow<B> {
         let fresh = match &self.task {
             Some(task) if task.will_wake(cx.waker()) => None,
@@ -122,23 +124,22 @@ impl<F: Future> Slots<F> {
 
             slot.signal.queued.store(false, Ordering::Release);
 
-            let Some(future) = &mut slot.future else {
+            let Some(unit) = &mut slot.unit else {
                 continue;
             };
-            let Poll::Ready(output) = future.as_mut().poll(&mut Context::from_waker(&slot.waker))
+            let Poll::Ready(()) = poll(unit.as_mut(), &mut Context::from_waker(&slot.waker))?
             else {
                 continue;
             };
 
-            slot.future = None;
+            slot.unit = None;
             self.running -= 1;
-            ready(index, output)?;
         }
 
         ControlFlow::Continue(())
     }
 
-    /// Whether every future has finished.
+    /// Whether every unit has finished.
     pub(crate) fn is_done(&self) -> bool {
         self.running == 0
     }

@@ -63,6 +63,13 @@ changelog and one tag (`v<version>`).
 - **Lint.** `cargo lint` (clippy, workspace, all targets and features, `-D warnings`).
 - **Everything.** `just check` runs every gate CI runs: fmt, lint, tests, the feature matrix
   (`just features`), doctests, rustdoc, `cargo deny check`, packaging and the MSRV build.
+- **Benchmarks.** Not part of `just check`. `just bench [timing|alloc|overview]` runs the divan
+  benches; `just bench-save <name>` stores a run in `target/bench/`, and `just bench-diff <base> [new]`
+  compares two runs (or one against a run now). `just profile <target> <filter> [--save]` records a
+  samply profile (needs `kernel.perf_event_paranoid <= 1`), `just bench-counters <target> [filter]`
+  prints `perf stat` counters with IPC and miss rates (needs the OS package `perf`), and
+  `just llvm-lines [example]` ranks the LLVM IR a derive generates. samply, cargo-llvm-lines and
+  shellcheck are pinned in `mise.toml`; `perf` is not.
 
 ## Tests
 

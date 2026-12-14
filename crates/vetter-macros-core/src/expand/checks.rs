@@ -1,4 +1,4 @@
-//! The statements that check one field, failing fast or collecting.
+//! The statements that check one field: visiting every violation, failing fast or collecting.
 
 use proc_macro2::{Ident, Span, TokenStream};
 use quote::{quote, quote_spanned};
@@ -7,9 +7,11 @@ use super::context::{Derive, FieldPlan, Validator, respan};
 use super::names::{last_ident, value_type};
 use super::rules::Check;
 
-/// Whether a check returns the first failure or collects every one.
+/// Whether a check hands each failure to a sink, returns the first or collects every one.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Walk {
+    /// Hand every failure to `__sink`, stopping when it breaks.
+    Visit,
     /// Return the first failure.
     First,
     /// Push every failure into `__errors`.
@@ -31,38 +33,33 @@ pub(super) fn local(name: &str) -> Ident {
     Ident::new(name, Span::mixed_site())
 }
 
-/// Reports `error`: returns it, or pushes it into `__errors`.
+/// Reports `error`: passes it to the sink and stops on `Break` ([`Walk::Visit`]), returns it
+/// ([`Walk::First`]), or pushes it into `__errors` ([`Walk::All`]).
 pub(super) fn report(walk: Walk, error: &TokenStream) -> TokenStream {
     let errors = local("__errors");
 
     match walk {
+        Walk::Visit => {
+            let sink = local("__sink");
+
+            quote!(#sink(#error)?;)
+        }
         Walk::First => quote!(return ::core::result::Result::Err(#error);),
         Walk::All => quote!(#errors.push(#error);),
     }
 }
 
-/// The body of a validation: `steps`, then `Ok`, collecting into `__errors` for [`Walk::All`].
-pub(super) fn body(derive: &Derive, walk: Walk, steps: &TokenStream) -> TokenStream {
-    let krate = derive.krate;
-    let errors = local("__errors");
-
-    if walk == Walk::First || steps.is_empty() {
-        return quote!(#steps ::core::result::Result::Ok(()));
-    }
-
-    quote! {
-        let mut #errors: #krate::ValidationErrors<<Self as #krate::RuleTable>::Errors> =
-            #krate::ValidationErrors::new();
-
-        #steps
-        #errors.into_result()
-    }
+/// The body of a [`Walk::Visit`] walk: `steps`, then `Continue`.
+pub(super) fn body(steps: &TokenStream) -> TokenStream {
+    quote!(#steps ::core::ops::ControlFlow::Continue(()))
 }
 
-/// A field's value rules, then its `using` validators. Collecting, the validators run only
-/// when the field's rules passed, so a malformed value never reaches a validator.
+/// A field's value rules, then its `using` validators. Visiting or collecting, the validators run
+/// only when the field's rules passed, so a malformed value never reaches a validator.
 pub(super) fn own_checks(derive: &Derive, plan: &FieldPlan, walk: Walk) -> TokenStream {
     let value = value(plan);
+    let gated = walk == Walk::Visit && !plan.rules.is_empty() && !plan.validators.is_empty();
+    let failed = local("__failed");
     let rules: TokenStream = plan
         .rules
         .iter()
@@ -81,8 +78,12 @@ pub(super) fn own_checks(derive: &Derive, plan: &FieldPlan, walk: Walk) -> Token
                 #krate::ValidationError::from_entry(&<Self as #krate::RuleTable>::RULES[#index])
             };
             let report = report(walk, &error);
+            let flag = match gated {
+                true => quote!(#failed = true;),
+                false => TokenStream::new(),
+            };
 
-            quote_spanned!(rule.span=> if !#passes { #report })
+            quote_spanned!(rule.span=> if !#passes { #flag #report })
         })
         .collect();
     let validators: TokenStream = plan
@@ -93,6 +94,15 @@ pub(super) fn own_checks(derive: &Derive, plan: &FieldPlan, walk: Walk) -> Token
     let errors = local("__errors");
     let before = local("__before");
     let checks = match walk {
+        Walk::Visit if gated => quote! {
+            let mut #failed = false;
+
+            #rules
+
+            if !#failed {
+                #validators
+            }
+        },
         Walk::All if !rules.is_empty() && !validators.is_empty() => quote! {
             let #before = #errors.len();
 
@@ -161,17 +171,12 @@ pub(super) fn validator_check(
     }
 }
 
-/// A nested field, validated in the same context, its errors lifted and prefixed with its name.
+/// A nested field of a fail-fast walk, validated in the same context, its error lifted and
+/// prefixed with its name.
 ///
 /// `method` is the nested type's method to call, with the permit source and the proof that the
-/// sync rules passed, and `await`ed, for [`Call::Async`].
-pub(super) fn nested_check(
-    derive: &Derive,
-    plan: &FieldPlan,
-    walk: Walk,
-    method: &TokenStream,
-    call: Call,
-) -> TokenStream {
+/// sync rules passed, and `await`ed: only the async walk calls it.
+pub(super) fn nested_check(derive: &Derive, plan: &FieldPlan, method: &TokenStream) -> TokenStream {
     let Some((span, lift)) = &plan.nested else {
         return TokenStream::new();
     };
@@ -181,30 +186,39 @@ pub(super) fn nested_check(
     let (code, unavailable) = (&lift.code, &lift.unavailable);
     let cx = local("__cx");
     let error = local("__error");
-    let errors = local("__errors");
-    let (permits, wait) = match call {
-        Call::Async => {
-            let permits = local("__permits");
-            let passed = local("__passed");
-
-            (quote!(, #permits, #passed), quote!(.await))
-        }
-        Call::Sync => (TokenStream::new(), TokenStream::new()),
-    };
+    let permits = local("__permits");
+    let passed = local("__passed");
     let lifted = quote!(#error.map_errors(#code, #unavailable));
-    let report = match walk {
-        Walk::First => {
-            let at = quote!(#lifted.at(#krate::Segment::Field(#name)));
-
-            report(walk, &at)
-        }
-        Walk::All => quote!(#errors.append(#lifted.at(#krate::Segment::Field(#name)));),
-    };
+    let at = quote!(#lifted.at(#krate::Segment::Field(#name)));
+    let report = report(Walk::First, &at);
 
     quote_spanned! {*span=>
-        if let ::core::result::Result::Err(#error) = #krate::#method(&self.#member, #cx #permits)#wait {
+        if let ::core::result::Result::Err(#error) = #krate::#method(&self.#member, #cx, #permits, #passed).await {
             #report
         }
+    }
+}
+
+/// A nested field walked into the sink: its violations are lifted, prefixed with its name and
+/// passed on, and a `Break` stops this walk too.
+pub(super) fn nested_visit(derive: &Derive, plan: &FieldPlan, method: &TokenStream) -> TokenStream {
+    let Some((span, lift)) = &plan.nested else {
+        return TokenStream::new();
+    };
+    let krate = derive.krate;
+    let member = &plan.field.member;
+    let name = &plan.field.name;
+    let (code, unavailable) = (&lift.code, &lift.unavailable);
+    let (cx, error, sink) = (local("__cx"), local("__error"), local("__sink"));
+
+    quote_spanned! {*span=>
+        #krate::#method(
+            &self.#member,
+            #cx,
+            &mut |#error| {
+                #sink(#error.map_errors(#code, #unavailable).at(#krate::Segment::Field(#name)))
+            },
+        )?;
     }
 }
 

@@ -1,13 +1,14 @@
 use std::borrow::Cow;
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
+use std::ops::ControlFlow;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use crate::error::{
     Builtin, ErrorKind, ErrorSet, RuleEntry, Segment, ValidationError, ValidationErrors,
 };
-use crate::validate::{RuleTable, Validate, ValidateExt};
+use crate::validate::{RuleTable, Sink, Validate, ValidateExt};
 
 /// Fails when its number is odd.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -20,16 +21,12 @@ impl RuleTable for Even {
 }
 
 impl Validate<()> for Even {
-    fn validate_in(&self, _cx: &()) -> Result<(), ValidationError<Builtin>> {
+    fn violations_in(&self, _cx: &(), sink: &mut Sink<'_, Builtin>) -> ControlFlow<()> {
         if self.0.is_multiple_of(2) {
-            return Ok(());
+            return ControlFlow::Continue(());
         }
 
-        Err(ValidationError::invalid(ErrorKind::Range, "odd"))
-    }
-
-    fn validate_all_in(&self, cx: &()) -> Result<(), ValidationErrors<Builtin>> {
-        self.validate_in(cx).map_err(Into::into)
+        sink(ValidationError::invalid(ErrorKind::Range, "odd"))
     }
 }
 
@@ -215,18 +212,14 @@ impl RuleTable for Visited<'_> {
 }
 
 impl Validate<()> for Visited<'_> {
-    fn validate_in(&self, _cx: &()) -> Result<(), ValidationError<Builtin>> {
+    fn violations_in(&self, _cx: &(), sink: &mut Sink<'_, Builtin>) -> ControlFlow<()> {
         self.1.set(self.1.get() + 1);
 
         if self.0.is_multiple_of(2) {
-            return Ok(());
+            return ControlFlow::Continue(());
         }
 
-        Err(ValidationError::invalid(ErrorKind::Range, "odd"))
-    }
-
-    fn validate_all_in(&self, cx: &()) -> Result<(), ValidationErrors<Builtin>> {
-        self.validate_in(cx).map_err(Into::into)
+        sink(ValidationError::invalid(ErrorKind::Range, "odd"))
     }
 }
 

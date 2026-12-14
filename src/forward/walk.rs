@@ -1,46 +1,26 @@
-//! The two walks shared by every container: fail fast and collect all.
+//! The walk shared by every container: each entry under its own segment.
 
-use crate::error::{Segment, ValidationError, ValidationErrors};
-use crate::validate::Validate;
+use std::ops::ControlFlow;
 
-/// Validates entries in order and returns the first failure, prefixed with its segment.
+use crate::error::Segment;
+use crate::validate::{Sink, Validate};
+
+/// Walks entries in order, handing each violation to `sink` prefixed with its segment, and
+/// stops when the sink does.
 ///
-/// `segment` runs on failure only, so a passing walk builds and copies nothing.
-pub(crate) fn first<'a, C, T, K>(
+/// `segment` runs when a violation is reported only, so a passing walk builds and copies nothing.
+pub(crate) fn each<'a, C, T, K>(
     entries: impl IntoIterator<Item = (K, &'a T)>,
     cx: &C,
+    sink: &mut Sink<'_, T::Errors>,
     segment: impl Fn(K) -> Segment,
-) -> Result<(), ValidationError<T::Errors>>
+) -> ControlFlow<()>
 where
     C: ?Sized,
     T: Validate<C> + ?Sized + 'a,
+    K: Copy,
 {
-    for (key, item) in entries {
-        if let Err(error) = item.validate_in(cx) {
-            return Err(error.at(segment(key)));
-        }
-    }
-
-    Ok(())
-}
-
-/// Validates every entry and collects the failures in order, each prefixed with its segment.
-pub(crate) fn all<'a, C, T, K>(
-    entries: impl IntoIterator<Item = (K, &'a T)>,
-    cx: &C,
-    segment: impl Fn(K) -> Segment,
-) -> Result<(), ValidationErrors<T::Errors>>
-where
-    C: ?Sized,
-    T: Validate<C> + ?Sized + 'a,
-{
-    let mut errors = ValidationErrors::new();
-
-    for (key, item) in entries {
-        if let Err(inner) = item.validate_all_in(cx) {
-            errors.append(inner.at(segment(key)));
-        }
-    }
-
-    errors.into_result()
+    entries.into_iter().try_for_each(|(key, item)| {
+        item.violations_in(cx, &mut |error| sink(error.at(segment(key))))
+    })
 }
