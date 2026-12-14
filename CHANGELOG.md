@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0](https://github.com/upwell-rs/vetter/compare/v0.2.0-pre.1...v0.2.0) - 2026-12-14
+
+Includes the changes of 0.2.0-pre.1.
+
+### Added
+
+- [**breaking**] validate through one violations walk and stream async violations ([#23](https://github.com/upwell-rs/vetter/pull/23))
+- *(async)* [**breaking**] stream violations as checks finish ([#18](https://github.com/upwell-rs/vetter/pull/18))
+- *(core)* [**breaking**] validate through one violations walk ([#15](https://github.com/upwell-rs/vetter/pull/15))
+
+### Other
+
+- *(deps)* replace the yanked serde 1.0.229 in the lockfile ([#21](https://github.com/upwell-rs/vetter/pull/21))
+- *(async)* keep fail-fast and collect-all futures linear in the number of checks ([#20](https://github.com/upwell-rs/vetter/pull/20))
+- *(bench)* split the benches into timing, alloc and overview, with baseline tooling ([#16](https://github.com/upwell-rs/vetter/pull/16))
+
 ## [0.2.0-pre.1](https://github.com/upwell-rs/vetter/compare/v0.1.0...v0.2.0-pre.1) - 2026-12-14
 
 ### Added
