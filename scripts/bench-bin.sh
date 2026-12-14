@@ -27,7 +27,8 @@ esac
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
-messages=$(cargo bench --all-features --bench "$target" --no-run --message-format=json) || {
+messages=$(cargo bench --all-features --bench "$target" --no-run \
+    --message-format=json,json-render-diagnostics) || {
     echo "bench-bin: cargo bench --no-run failed" >&2
     exit 1
 }

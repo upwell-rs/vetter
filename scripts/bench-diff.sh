@@ -288,7 +288,8 @@ END {
         k = nkey[i]
         if (!(k in btime)) { onlynew[++no] = shown(k); continue }
 
-        delta = (ntime[k] - btime[k]) / btime[k] * 100
+        # A median can round to 0 ns, and a change from 0 has no percentage.
+        delta = btime[k] > 0 ? (ntime[k] - btime[k]) / btime[k] * 100 : 0
         flag = ""
         if (delta > 10) { flag = "SLOWER"; slower++ }
         if (delta < -10) { flag = "faster"; faster++ }
@@ -303,7 +304,7 @@ END {
         rk[both] = shown(k)
         r1[both] = human(btime[k])
         r2[both] = human(ntime[k])
-        r3[both] = sprintf("%+.1f%%", delta)
+        r3[both] = btime[k] > 0 ? sprintf("%+.1f%%", delta) : (ntime[k] == btime[k] ? "=" : "n/a")
         r4[both] = flag
         r5[both] = extra
         if (length(rk[both]) > width) width = length(rk[both])
