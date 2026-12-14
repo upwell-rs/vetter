@@ -386,7 +386,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
 name = "vetter"
-version = "0.2.0"
+version = "0.2.0-pre.1"
 dependencies = [
  "divan",
  "futures-core",
@@ -398,7 +398,7 @@ dependencies = [
 
 [[package]]
 name = "vetter-macros"
-version = "0.2.0"
+version = "0.2.0-pre.1"
 dependencies = [
  "syn 3.0.10",
  "vetter-macros-core",
@@ -406,7 +406,7 @@ dependencies = [
 
 [[package]]
 name = "vetter-macros-core"
-version = "0.2.0"
+version = "0.2.0-pre.1"
 dependencies = [
  "proc-macro2",
  "quote",
